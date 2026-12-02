@@ -1,0 +1,7 @@
+GIS DASHBOARD LIVE DATABASE NOTES
+
+- Dashboard totals, recent quotations, customer list, invoice list and monthly quotation chart are loaded from GET /api/dashboard.
+- Search results are loaded from GET /api/search.
+- No demo/sample quotation, invoice or customer records are seeded by this package.
+- Recent Quotation row click now passes the internal quotation database ID to GET /api/quotations/:id. The display reference (GISCQYYMMDD/Sequence) is only for showing to the user.
+- Keep the existing Cloudflare D1 database. Do not reset or re-run seed data.

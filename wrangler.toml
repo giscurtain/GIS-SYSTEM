@@ -1,0 +1,9 @@
+name = "gis-curtain-api"
+main = "worker/index.js"
+compatibility_date = "2026-11-27"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gis-curtain-db"
+database_id = "40d89d9a-404b-45aa-80f7-b193187544e8"
+migrations_dir = "worker/migrations"

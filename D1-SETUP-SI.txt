@@ -1,0 +1,91 @@
+GIS CURTAIN DECOR – CLOUDFLARE D1 CONNECTED PROJECT
+=================================================
+
+මෙම ZIP එකේ Frontend + Cloudflare Worker API + D1 schema එක එකට ඇතුළත් කර ඇත.
+
+දැනට D1 සමඟ සම්බන්ධ කර ඇති ක්‍රියාකාරකම්:
+- Dashboard totals: Customers / Quotations / Invoices / Pending Quotations
+- Monthly Overview: අවසන් මාස 6 තුළ සෑදූ quotations ගණන D1 වෙතින්
+- Recent quotations list
+- Customer / Quotation / Invoice search
+- Customer profile සහ එයට අදාළ quotation / invoice ලැයිස්තුව
+- Quotation detail සහ quotation items බැලීම
+- New quotation එකක් සහ items D1 තුළ save කිරීම
+- Quotation එකකින් Invoice එකක් create කිරීම (එක quotation එකකට එක invoice එකක් පමණි)
+- Invoice list සහ invoice details බැලීම
+
+Cloudflare project details (දැනට සකසා ඇති):
+- D1 database: gis-curtain-db
+- Database ID: 40d89d9a-404b-45aa-80f7-b193187544e8
+- Worker name: gis-curtain-api
+- Worker URL: https://gis-curtain-api.giscurtains.workers.dev
+- Frontend API URL: https://gis-curtain-api.giscurtains.workers.dev/api
+
+වැදගත්: Worker code එකේ නව monthly chart සහ quotation/invoice detail routes ඇතුළත් කර ඇත.
+ඒවා සක්‍රිය වීමට Worker එක නැවත deploy කළ යුතුය.
+
+WORKER DEPLOY කිරීම:
+1. ZIP එක extract කරන්න.
+2. GIS folder එක open කර එම folder එකේ PowerShell / Terminal open කරන්න.
+3. අවශ්‍ය නම් login කරන්න:
+   npx.cmd wrangler login
+4. Worker deploy කරන්න:
+   npx.cmd wrangler deploy
+
+D1 schema එක දැනට database එකට install කර ඇති නිසා නැවත schema run කිරීම අවශ්‍ය නැත.
+
+FRONTEND:
+- dashboard.html
+- css/dashboard.css
+- js/dashboard.js
+- assets/gis-curtain-icon.png
+
+මෙම files සියල්ල එකම folder structure එකෙන් තබා static hosting (Cloudflare Pages වැනි) වෙත upload කරන්න.
+Frontend එකේ API URL එක දැනටමත් නිවැරදි Worker URL එකට සකසා ඇත.
+
+HEALTH TEST:
+https://gis-curtain-api.giscurtains.workers.dev/api/health
+Expected: {"ok":true,"database":"Cloudflare D1"}
+
+DASHBOARD API TEST:
+https://gis-curtain-api.giscurtains.workers.dev/api/dashboard
+
+සීමාවන් / ඊළඟ වැඩ:
+- Quotation / Invoice print සහ PDF layout තවම මෙම UI version එකට එකතු කර නැත.
+- Login / user roles / permissions සහ production security තවම එකතු කර නැත.
+- Payments, expenses, inventory වැනි වෙනත් business modules මෙම version එකේ scope එකට ඇතුළත් නොවේ.
+- Production භාවිතයට පෙර authentication සහ CORS origin restriction අනිවාර්යයෙන් එක් කරන්න.
+
+දත්ත ආරක්ෂාව:
+- මෙම project එකේ database එකේ පවතින records මකා දැමීමට හෝ schema reset කිරීමට මෙම උපදෙස්වල කිසිදු command එකක් නැත.
+- DROP TABLE හෝ database reset commands ධාවනය නොකරන්න.
+
+
+INVOICE + PDF WORKFLOW
+----------------------
+1. Dashboard එකේ New Quotation එකක් save කරන්න.
+2. Search Quotations වෙත ගොස් quotation reference එක search කර open කරන්න.
+3. Create Invoice from this Quotation බොත්තම ඔබන්න. Invoice එක Cloudflare D1 invoices සහ invoice_items tables වලට save වේ. එක quotation එකකට invoice එකක් පමණක් සෑදිය හැක.
+4. Invoices page එකෙන් invoice එක open කරන්න.
+5. Print / Save Invoice PDF ඔබන්න. Browser print dialog එකෙන් Destination ලෙස Save as PDF තෝරන්න.
+6. Invoice details, line items, subtotal, discount, total, advance, balance, notes සහ terms quotation record එකෙන් ලබාගනී.
+
+Worker code වෙනස් කළ පසු GIS folder එක තුළ PowerShell open කර: npx.cmd wrangler deploy
+D1 schema එක නැවත run කිරීම අවශ්‍ය නැත; මේ update එකට අලුත් table එකක් අවශ්‍ය නොවේ.
+
+
+QUOTATION REFERENCE UPDATE:
+Worker deploy කළ පසු පැරණි Quotations සඳහා GISCQYYMMDD/Sequence display reference ස්වයංක්‍රීයව සකස් කරයි. පැරණි internal ID historical_ref ලෙස තබා ගනී. Invoice foreign-key සම්බන්ධතා වෙනස් නොකරයි. නව Quotations සඳහා දිනකට 1 සිට sequence එක වැඩිවේ. Database එක reset කිරීම අවශ්‍ය නැත.
+\n\nStandalone Invoice Form: New Invoice button opens a customer/items/totals form. Saving creates a direct invoice in manual_invoices/manual_invoice_items. Existing quotation-linked invoices remain unchanged. Worker creates these tables automatically; do not reset D1.\n
+Invoice public references use GISINVYYMMDD/Sequence. Existing invoice IDs remain as historical_ref; quotation links retain internal IDs. Invoice PDF uses Arial, GIS icon and website link. Firefox print headers/footers are controlled by Firefox print settings.
+
+INVOICE ITEMS DISPLAY FIX
+- Invoice item table uses the same Description / Qty / Rate (LKR) / Amount (LKR) layout as the Quotation form.
+- A first editable item row is automatically inserted whenever the Create Invoice page opens, including navigation paths that bypass the New Invoice shortcut.
+- No D1 data or Worker routes are changed in this update.
+
+
+REFERENCE FORMAT CONFIRMATION
+Quotation Reference: GISCQYYMMDD/Sequence (example: GISCQ261201/1)
+Invoice Reference: GISIVYYMMDD/Sequence (example: GISIV261201/1)
+Invoice references are display references; internal database IDs and quotation-to-invoice relationships remain unchanged. Existing invoice references are migrated by the Worker while retaining historical_ref.

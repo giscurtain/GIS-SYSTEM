@@ -1,0 +1,27 @@
+GIS CURTAIN DECOR - STEP 2: SECURE ADMIN LOGIN
+
+මෙම update එකේදී Cloudflare Worker + D1 හරහා Single Administrator Login එක සම්බන්ධ කර ඇත.
+Username එක setup page එකේ giscurtians ලෙස පෙර පුරවා ඇත. Password එක browser එකේ initial setup වෙලාවේ ඔබ විසින් ඇතුළත් කරන්න. Password එක HTML/JS source code තුළ නැත.
+
+ආරක්ෂාව:
+- Password hash කිරීම PBKDF2-HMAC-SHA256 (310,000 iterations) + random salt මඟින් සිදු වේ.
+- Login session token එක පැය 12කින් කල් ඉකුත් වේ. Browser sessionStorage තුළ පමණක් තබයි.
+- වැරදි login උත්සාහ 8කට පසු එම IP/username යුගලය මිනිත්තු 1කට lock වේ.
+- Dashboard API endpoints සඳහා valid session එකක් අවශ්‍ය වේ.
+- Forgot Password / password recovery feature එකක් නැත.
+
+පළමු වරට setup කිරීම:
+1. Backup එකක් ගන්න. D1 database එක reset කිරීමක් අවශ්‍ය නැත.
+2. Worker project එකේ root එකේ සිට: npx wrangler secret put BOOTSTRAP_SECRET
+3. ඉතා දිගු, අහඹු setup key එකක් ඇතුළත් කරන්න. මෙය administrator password එකට වෙනස් විය යුතුය.
+4. Worker deploy කරන්න: npx wrangler deploy
+5. Pages site එක deploy කර setup.html විවෘත කරන්න.
+6. One-time Setup Key, giscurtians username සහ ඔබගේ admin password ඇතුළත් කර Create Administrator Account ඔබන්න.
+7. Setup සාර්ථක වූ පසු index.html වෙත ගොස් Login වන්න.
+8. Account එක නිර්මාණය වූ පසු BOOTSTRAP_SECRET Worker secrets වලින් ඉවත් කරන්න: npx wrangler secret delete BOOTSTRAP_SECRET
+
+වැදගත්:
+- Setup endpoint එක D1 හි admin account එකක් නොමැති පළමු අවස්ථාවේදී පමණක් account එකක් සාදයි.
+- දැනට තිබෙන customers, quotations, invoices සහ ඒවායේ items කිසිවක් delete/update නොකරයි. Auth tables පමණක් අලුතින් සාදයි.
+- Worker එක deploy කළ පසු පමණක් සැබෑ login ක්‍රියා කරයි. Local static HTML එක පමණක් open කරලා authentication පරීක්ෂා කළ නොහැක.
+- Login credentials chat එකට හෝ source files වලට නැවත ඇතුළත් නොකරන්න.
