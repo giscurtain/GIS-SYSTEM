@@ -75,7 +75,7 @@ async function ensureAuthSchema(DB) {
   await DB.prepare(`CREATE TABLE IF NOT EXISTS admin_users (
     id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL, password_salt TEXT NOT NULL,
-    password_iterations INTEGER NOT NULL DEFAULT 310000,
+    password_iterations INTEGER NOT NULL DEFAULT 100000,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`).run();
   await DB.prepare(`CREATE TABLE IF NOT EXISTS auth_sessions (
@@ -91,7 +91,7 @@ const encoder = new TextEncoder();
 const toHex = bytes => [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');
 const fromHex = hex => new Uint8Array((hex.match(/.{1,2}/g)||[]).map(x=>parseInt(x,16)));
 async function sha256(value) { return toHex(await crypto.subtle.digest('SHA-256', encoder.encode(value))); }
-async function derivePassword(password, saltHex, iterations=310000) {
+async function derivePassword(password, saltHex, iterations=100000) {
   const key=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits']);
   const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:fromHex(saltHex),iterations,hash:'SHA-256'},key,256);
   return toHex(bits);
@@ -125,7 +125,7 @@ export default {
         if (!/^[a-zA-Z0-9._-]{3,40}$/.test(username) || password.length<12 || password.length>128) return json({error:"Username must be 3-40 characters. Password must be at least 12 characters."},400);
         const existing=await env.DB.prepare("SELECT COUNT(*) AS n FROM admin_users").first();
         if (Number(existing?.n||0)>0) return json({error:"Administrator setup has already been completed."},409);
-        const salt=randomHex(16), iterations=310000, passwordHash=await derivePassword(password,salt,iterations);
+        const salt=randomHex(16), iterations=100000, passwordHash=await derivePassword(password,salt,iterations);
         const id=`GISADMIN-${crypto.randomUUID()}`;
         try { await env.DB.prepare("INSERT INTO admin_users(id,username,password_hash,password_salt,password_iterations) VALUES(?,?,?,?,?)").bind(id,username,passwordHash,salt,iterations).run(); }
         catch(e) { return json({error:"Administrator setup could not be completed."},409); }
@@ -142,7 +142,7 @@ export default {
         const user=await env.DB.prepare("SELECT * FROM admin_users WHERE username=? COLLATE NOCASE").bind(username).first();
         let valid=false;
         if(user && password.length<=128) {
-          const candidate=await derivePassword(password,user.password_salt,Number(user.password_iterations)||310000);
+          const candidate=await derivePassword(password,user.password_salt,Number(user.password_iterations)||100000);
           valid=candidate===user.password_hash;
         }
         if(!valid) {
