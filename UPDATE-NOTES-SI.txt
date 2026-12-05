@@ -1,0 +1,27 @@
+GIS CURTAIN DECOR - UPDATE PACKAGE
+
+මෙම ZIP එකේ Frontend සහ Cloudflare Worker source files දෙකම ඇත.
+
+ප්‍රධාන වෙනස්කම්:
+1. Quotation සහ Invoice total breakdown එක: Total, Installation Charges, Transport Charges, Grand Total, Discount, Net Total, Advance Paid, Balance to be Paid.
+2. Installation / Transport charges අතින් ඇතුළත් කළ හැක. අනෙක් totals ස්වයංක්‍රීයව ගණනය වේ.
+3. Quotation / standalone Invoice එකක් Customer Name සහ Phone නොමැතිව Save කළ හැක. එවැනි ලේඛන සඳහා system Walk-in Customer record එකක් භාවිතා කරයි; එය සාමාන්‍ය Customer list/count එකට ඇතුළත් නොවේ.
+4. Main Menu එකට Add Customers page එක එක් කර ඇත.
+5. Preview එකේ Share, WhatsApp, Save PDF සහ Delete actions ඇත.
+6. Quotation preview එකේ Create Invoice with This Quotation action ඇත.
+7. Invoice search එක linked quotation ID එකෙන්ද invoice එක සොයාගැනීමට සකස් කර ඇත. Invoice list එක invoices සහ manual_invoices tables දෙකම කියවයි.
+8. Invoice එකක් delete කළ විට එයට සම්බන්ධ quotation එක නැවත Draft තත්ත්වයට පත් කරයි. Linked invoice එකක් ඇති quotation එක delete කිරීම අවහිර කරයි.
+
+DEPLOYMENT - වැදගත්:
+- මෙය source-code update එකකි; Cloudflare වෙත ස්වයංක්‍රීයව deploy කර නැත.
+- පළමුව ZIP එක extract කරන්න.
+- Cloudflare Worker එක update කිරීමට project folder එකේ terminal එකක් විවෘත කර `npx wrangler deploy` ධාවනය කරන්න.
+- ඉන්පසු GitHub repository එකට මෙම updated frontend files push කරන්න. Pages automatic deploy සම්පූර්ණ වූ පසු test කරන්න.
+- Existing D1 database එක RESET කිරීම, DROP කිරීම හෝ schema.sql නැවත run කිරීම අවශ්‍ය නැත. Worker එකේ additive migration එක පවතින columns/data මකා නොදමා අවශ්‍ය fields පමණක් එක් කරයි.
+- Live database එකේ backup එකක් ගෙන පසුව deploy කිරීම නිර්දේශ කරයි.
+- BOOTSTRAP_SECRET හෝ Admin password මෙම ZIP එකට ඇතුළත් කර නැත.
+
+පරීක්ෂණ:
+- worker/index.js සහ js/dashboard.js සඳහා Node syntax check සාර්ථකයි.
+- worker/schema.sql SQLite syntax check සාර්ථකයි.
+- Live Cloudflare D1 deployment එකක් මෙම පරිසරයෙන් සිදු කර හෝ verify කර නැත. Deploy කිරීමෙන් පසු test quotation/invoice එකක් සාදා invoice count, invoice tab, search, PDF, WhatsApp actions шалන්න.
