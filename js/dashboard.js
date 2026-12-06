@@ -196,7 +196,7 @@ async function shareDocumentViaWhatsApp(type, record, items){
   try{
     const html2pdf=await loadHtml2Pdf();
     frame=document.createElement('iframe');
-    frame.style.cssText='position:fixed;left:-10000px;top:0;width:1000px;height:1400px;border:0;';
+    frame.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1800px;border:0;';
     document.body.appendChild(frame);
     const html=(type==='quotation'?buildQuotationHtml(record,items):buildInvoiceHtml(record,items))
       .replace(/<div class="no-print"[\s\S]*?<\/div>\s*<\/main>/,'</main>')
@@ -208,9 +208,11 @@ async function shareDocumentViaWhatsApp(type, record, items){
     const ref=String(record.display_ref||record.id||type).replace(/[^a-z0-9_-]/gi,'_');
     const filename=`GIS-${type==='quotation'?'Quotation':'Invoice'}-${ref}.pdf`;
     const pdfBlob=await html2pdf().set({
-      margin:[10,10,10,10],filename,
-      image:{type:'jpeg',quality:0.96},html2canvas:{scale:2,useCORS:true,logging:false},
-      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
+      margin:[8,8,8,8],filename,
+      image:{type:'jpeg',quality:0.98},
+      html2canvas:{scale:2,useCORS:true,logging:false,windowWidth:794,backgroundColor:'#ffffff'},
+      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
+      pagebreak:{mode:['css','legacy'],avoid:['.head','.parties','.totals','.terms','.bank-title','.bank-grid','.signature','.footer']}
     }).from(frame.contentDocument.querySelector('.sheet')).outputPdf('blob');
     frame.remove();frame=null;
     const file=new File([pdfBlob],filename,{type:'application/pdf'});
@@ -254,17 +256,17 @@ function buildDocumentHtml(type, record, items){
     : `<tr><td>Subtotal</td><td>${money(record.subtotal)}</td></tr><tr><td>Discount</td><td>${money(record.discount)}</td></tr><tr class="strong"><td>Grand Total</td><td>${money(record.total)}</td></tr><tr><td>Advance Paid</td><td>${money(record.advance)}</td></tr><tr class="strong"><td>Balance to be Paid</td><td>${money(record.balance)}</td></tr>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} - ${escapeHtml(record.display_ref||record.id||'')}</title><style>
     *{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#24231f;font-family:Arial,Helvetica,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    body{font-size:11px;line-height:1.45}.sheet{width:100%;max-width:186mm;margin:0 auto;padding:0}
-    .head{display:grid;grid-template-columns:24mm 1fr 42mm;gap:5mm;align-items:center;padding:0 0 5mm;border-bottom:1.2px solid #b99754}
-    .logo{width:21mm;height:34mm;object-fit:contain;display:block}.brand h1{margin:0 0 2mm;color:#172b78;font-family:Georgia,serif;font-size:20px;letter-spacing:.4px}.brand p{margin:1mm 0;font-size:10px}.brand .tagline{margin-top:2mm;color:#172b78;font-weight:bold;font-size:9px}
-    .docbox{text-align:right}.docbox h2{font:normal 23px Georgia,serif;color:#171717;margin:0 0 3mm}.docbox p{margin:1mm 0;font-size:10px;overflow-wrap:anywhere}
-    .parties{display:flex;justify-content:space-between;gap:8mm;margin:7mm 0 6mm}.party{font-size:11px;line-height:1.55}.party strong{display:block;margin-bottom:1mm}.reference{text-align:right;font-size:10px;line-height:1.6}
-    .subject{font-size:12px;font-weight:bold;margin:0 0 3mm}.items{width:100%;border-collapse:collapse;table-layout:fixed}.items th{background:#f1eee7;color:#28251f;font-size:9px;letter-spacing:.3px;padding:3mm 2mm;border-top:1px solid #b9b3a7;border-bottom:1px solid #b9b3a7}.items td{padding:2.6mm 2mm;border-bottom:1px solid #dedbd4;vertical-align:top;overflow-wrap:anywhere}.items th:nth-child(1){width:9%}.items th:nth-child(2){width:43%}.items th:nth-child(3){width:12%}.items th:nth-child(4){width:17%}.items th:nth-child(5){width:19%}.center{text-align:center}.num{text-align:right;white-space:nowrap}
-    .totals{width:82mm;margin:5mm 0 0 auto;border-collapse:collapse}.totals td{padding:1.8mm 2mm;border-bottom:1px solid #e1ded7}.totals td:first-child{text-align:right;width:62%}.totals td:last-child{text-align:right;white-space:nowrap;width:38%}.totals .strong{font-weight:bold;font-size:11px;border-top:1px solid #a89b80}
-    .terms,.notes{margin-top:6mm;break-inside:avoid}.terms h3,.notes h3{font-size:10px;margin:0 0 2mm}.terms p,.notes p{margin:0;white-space:pre-line;line-height:1.55}.bank-title{font-weight:bold;margin:6mm 0 2mm;break-after:avoid}.bank-grid{display:grid;grid-template-columns:1fr 1fr;gap:5mm;break-inside:avoid}.bank{font-size:9px;line-height:1.6}.bank h4{text-align:center;margin:0 0 1mm}.bank+.bank{border-left:1px solid #c8c1b4;padding-left:5mm}
-    .thanks{margin:7mm 0 4mm}.signature{line-height:1.6;break-inside:avoid}.signature strong{display:block;margin-left:4mm}.footer{text-align:center;color:#172b78;font-weight:bold;font-size:9px;margin:9mm 0 0;padding-top:3mm;border-top:1px solid #e2ddd2;break-inside:avoid}
+    body{font-size:9.5px;line-height:1.35}.sheet{width:100%;max-width:194mm;margin:0 auto;padding:0}
+    .head{display:flex;align-items:center;gap:5mm;padding:0 0 3mm;border-bottom:1.2px solid #b99754;break-inside:avoid}
+    .logo{width:25mm;height:25mm;object-fit:contain;display:block;flex:0 0 25mm}.brand{flex:1;min-width:0}.brand h1{margin:0 0 1mm;color:#172b78;font-family:Georgia,serif;font-size:17px;letter-spacing:.25px;white-space:nowrap}.brand p{margin:.6mm 0;font-size:8.5px}.brand .tagline{margin-top:1mm;color:#172b78;font-weight:bold;font-size:7.5px}
+    .docbox{flex:0 0 38mm;text-align:right}.docbox h2{font:normal 20px Georgia,serif;color:#171717;margin:0 0 2mm}.docbox p{margin:.7mm 0;font-size:8.5px;overflow-wrap:anywhere}
+    .parties{display:flex;justify-content:space-between;gap:8mm;margin:4mm 0 3mm;break-inside:avoid}.party{font-size:9.5px;line-height:1.4}.party strong{display:block;margin-bottom:.5mm}.reference{text-align:right;font-size:8.5px;line-height:1.5}
+    .subject{font-size:10.5px;font-weight:bold;margin:0 0 2mm}.items{width:100%;border-collapse:collapse;table-layout:fixed}.items th{background:#f1eee7;color:#28251f;font-size:8px;letter-spacing:.2px;padding:2mm 1.5mm;border-top:1px solid #b9b3a7;border-bottom:1px solid #b9b3a7}.items td{padding:1.7mm 1.5mm;border-bottom:1px solid #dedbd4;vertical-align:top;overflow-wrap:anywhere;font-size:8.5px}.items th:nth-child(1){width:9%}.items th:nth-child(2){width:43%}.items th:nth-child(3){width:12%}.items th:nth-child(4){width:17%}.items th:nth-child(5){width:19%}.center{text-align:center}.num{text-align:right;white-space:nowrap}
+    .totals{width:78mm;margin:3mm 0 0 auto;border-collapse:collapse;break-inside:avoid}.totals td{padding:1.1mm 1.5mm;border-bottom:1px solid #e1ded7;font-size:8.5px}.totals td:first-child{text-align:right;width:62%}.totals td:last-child{text-align:right;white-space:nowrap;width:38%}.totals .strong{font-weight:bold;font-size:9.5px;border-top:1px solid #a89b80}
+    .terms,.notes{margin-top:3mm;break-inside:avoid}.terms h3,.notes h3{font-size:9px;margin:0 0 1mm}.terms p,.notes p{margin:0;white-space:pre-line;line-height:1.4;font-size:8.5px}.bank-title{font-weight:bold;margin:3mm 0 1mm;break-after:avoid;font-size:9px}.bank-grid{display:flex;gap:5mm;break-inside:avoid}.bank{flex:1;font-size:8px;line-height:1.45}.bank h4{text-align:center;margin:0 0 1mm}.bank+.bank{border-left:1px solid #c8c1b4;padding-left:5mm}
+    .thanks{margin:3mm 0 2mm;font-size:9px}.signature{line-height:1.4;break-inside:avoid;font-size:9px}.signature strong{display:block;margin-left:4mm}.footer{text-align:center;color:#172b78;font-weight:bold;font-size:8px;margin:4mm 0 0;padding-top:2mm;border-top:1px solid #e2ddd2;break-inside:avoid}
     .no-print{text-align:center;margin:8mm 0}.no-print button{padding:10px 20px;background:#b88b43;color:white;border:0;border-radius:4px}
-    @page{size:A4 portrait;margin:12mm}@media print{html,body{width:100%;background:#fff}.sheet{max-width:none}.no-print{display:none!important}.items tr,.totals tr{break-inside:avoid}thead{display:table-header-group}}
+    @page{size:A4 portrait;margin:8mm}@media print{html,body{width:100%;background:#fff}.sheet{max-width:none}.no-print{display:none!important}.head,.parties,.totals,.terms,.bank-grid,.signature,.footer{break-inside:avoid}.items tr,.totals tr{break-inside:avoid}thead{display:table-header-group}}
   </style></head><body><main class="sheet">
     <header class="head"><img class="logo" src="${logoUrl}" alt="GIS Curtain Décor logo"><div class="brand"><h1>GIS CURTAIN DÉCOR</h1><p># 627/C, Panagoda, Homagama.</p><p>Branch: Balagolla, Kandy.</p><p>Email: giscurtains@gmail.com</p><p><strong>Hotline:</strong> 0703 633319 &nbsp; <strong>Mobile:</strong> 0762 609695</p><p class="tagline">BRINGING INTERIORS TO LIFE, YOUR THOUGHTS OUR DESIGN</p></div><div class="docbox"><h2>${title}</h2><p><strong>${escapeHtml(record.display_ref||record.id||'')}</strong></p><p>Date: ${escapeHtml(displayDate)}</p>${!isQuotation?`<p>Status: ${escapeHtml(record.status||'Issued')}</p>`:''}</div></header>
     <section class="parties">${extra}<div class="reference">${reference}</div></section>
