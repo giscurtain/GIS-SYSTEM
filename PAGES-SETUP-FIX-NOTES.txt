@@ -1,0 +1,15 @@
+GIS CURTAIN DECOR - SETUP PAGE FIX
+
+The setup.html in this package is valid HTML (not escaped HTML text).
+Keep the existing project files and merge these files into the GitHub Pages project root.
+Do not upload the worker folder to the Pages static root as a replacement for the Worker project.
+For the Pages site, ensure these paths exist at repository root:
+  setup.html
+  css/login.css
+  js/setup.js
+  index.html
+  assets/...
+After commit/push, wait for Cloudflare Pages deployment to complete, then open:
+  https://gis-system.pages.dev/setup.html
+The clean URL /setup should also resolve to setup.html when Pages clean URLs are enabled.
+Do not reset or modify the D1 database.
