@@ -155,7 +155,7 @@ async function openResult(type,id){
       const printButton=$('printQuotationButton');
       printButton.addEventListener('click',()=>printQuotationDocument(record,items));
       const whatsappButton=$('whatsappQuotationButton');
-      whatsappButton.addEventListener('click',()=>shareQuotationViaWhatsApp(record));
+      whatsappButton.addEventListener('click',()=>shareQuotationViaWhatsApp(record,items));
     }
     if(type==='invoice'){
       const printButton=$('printInvoiceButton');
@@ -164,36 +164,70 @@ async function openResult(type,id){
     host.classList.remove('hidden');host.scrollIntoView({behavior:'smooth',block:'nearest'});
   } catch(err){showToast(err.message);}
 }
-function shareQuotationViaWhatsApp(quotation){
-  const rawPhone=String(quotation.phone||'').trim();
-  const digits=rawPhone.replace(/\D/g,'');
-  let internationalPhone='';
-  if(digits){
-    if(digits.startsWith('00')) internationalPhone=digits.slice(2);
-    else if(digits.startsWith('0')) internationalPhone='94'+digits.slice(1);
-    else if(digits.startsWith('94')) internationalPhone=digits;
-    else if(digits.length===9) internationalPhone='94'+digits;
-    else internationalPhone=digits;
-  }
-  const message=`Hello ${quotation.customer_name||'Customer'},\n\nPlease find the quotation from GIS Curtain Décor attached.\n\nThank you.`;
-  const whatsappUrl=internationalPhone
-    ? `https://wa.me/${internationalPhone}?text=${encodeURIComponent(message)}`
-    : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-  const opened=window.open(whatsappUrl,'_blank','noopener,noreferrer');
-  if(!opened){
-    showToast('Please allow pop-ups to open WhatsApp.');
-    return;
-  }
-  if(internationalPhone){
-    showToast('WhatsApp chat opened. Save the quotation as PDF, then attach it in the chat.');
-  }else{
-    showToast('WhatsApp opened. Choose a contact, then attach the saved quotation PDF.');
+async function loadHtml2Pdf(){
+  if(window.html2pdf) return window.html2pdf;
+  if(window.__gisHtml2PdfLoading) return window.__gisHtml2PdfLoading;
+  window.__gisHtml2PdfLoading=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+    script.onload=()=>resolve(window.html2pdf);
+    script.onerror=()=>reject(new Error('PDF generator could not be loaded. Check your internet connection.'));
+    document.head.appendChild(script);
+  });
+  return window.__gisHtml2PdfLoading;
+}
+
+function whatsappPhone(quotation){
+  const digits=String(quotation.phone||'').replace(/\D/g,'');
+  if(!digits) return '';
+  if(digits.startsWith('00')) return digits.slice(2);
+  if(digits.startsWith('0')) return '94'+digits.slice(1);
+  if(digits.startsWith('94')) return digits;
+  if(digits.length===9) return '94'+digits;
+  return digits;
+}
+
+async function shareQuotationViaWhatsApp(quotation, items){
+  const button=$('whatsappQuotationButton');
+  if(button){button.disabled=true;button.textContent='Preparing PDF…';}
+  try{
+    const html2pdf=await loadHtml2Pdf();
+    const frame=document.createElement('iframe');
+    frame.style.cssText='position:fixed;left:-10000px;top:0;width:1000px;height:1400px;border:0;';
+    document.body.appendChild(frame);
+    const html=buildQuotationHtml(quotation,items).replace(/<div class="no-print"[\s\S]*?<\/div>\s*<\/main>/,'</main>').replace(/<script>[\s\S]*?<\/script>/g,'');
+    frame.contentDocument.open();frame.contentDocument.write(html);frame.contentDocument.close();
+    const image=frame.contentDocument.querySelector('.logo');
+    if(image && !image.complete) await new Promise(resolve=>{image.onload=resolve;image.onerror=resolve;});
+    await new Promise(resolve=>setTimeout(resolve,250));
+    const pdfBlob=await html2pdf().set({
+      margin:[10,10,10,10],filename:`GIS-Quotation-${String(quotation.display_ref||quotation.id||'').replace(/[^a-z0-9_-]/gi,'_')}.pdf`,
+      image:{type:'jpeg',quality:0.96},html2canvas:{scale:2,useCORS:true,logging:false},
+      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
+    }).from(frame.contentDocument.querySelector('.sheet')).outputPdf('blob');
+    frame.remove();
+    const file=new File([pdfBlob],`GIS-Quotation-${String(quotation.display_ref||quotation.id||'quotation').replace(/[^a-z0-9_-]/gi,'_')}.pdf`,{type:'application/pdf'});
+    const message='Hello, please find your quotation from GIS Curtain Décor. Thank you.';
+    if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:'GIS Curtain Décor Quotation',text:message});
+      showToast('Share menu opened. Select WhatsApp and the customer chat.');
+      return;
+    }
+    const url=URL.createObjectURL(pdfBlob);
+    const a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    const phone=whatsappPhone(quotation);
+    const waUrl=phone?`https://wa.me/${phone}?text=${encodeURIComponent(message)}`:`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+    window.open(waUrl,'_blank','noopener,noreferrer');
+    showToast('PDF downloaded. Attach it in the WhatsApp chat.');
+  }catch(error){
+    showToast(error.message||'Could not prepare the quotation PDF.');
+  }finally{
+    if(button){button.disabled=false;button.textContent='Share via WhatsApp';}
   }
 }
 
-function printQuotationDocument(quotation, items){
-  const win=window.open('', '_blank', 'width=1000,height=800');
-  if(!win){showToast('Please allow pop-ups to save the quotation PDF.');return;}
+function buildQuotationHtml(quotation, items){
   const logoUrl=new URL('assets/gis-curtain-icon.png',window.location.href).href;
   const itemRows=items.map((item,index)=>`<tr><td class="center">${String(index+1).padStart(2,'0')}.</td><td>${escapeHtml(item.description)}</td><td class="center">${escapeHtml(item.qty)}</td><td class="num">${money(item.rate)}</td><td class="num">${money(item.amount)}</td></tr>`).join('');
   const dateValue=quotation.quotation_date||'';
@@ -201,7 +235,7 @@ function printQuotationDocument(quotation, items){
   const displayDate=dateParts.length===3?`${dateParts[2]}/${dateParts[1]}/${dateParts[0]}`:dateValue;
   const notes=quotation.notes?`<section class="notes"><strong>Notes:</strong><p>${escapeHtml(quotation.notes).replace(/\n/g,'<br>')}</p></section>`:'';
   const termsText=quotation.terms||'Validity: 07 Days\nPayment: 40% in Advance and the balance upon delivery & installation.';
-  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(quotation.display_ref||quotation.id)} - Quotation</title><style>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(quotation.display_ref||quotation.id)} - Quotation</title><style>
     *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#171717;margin:0;padding:24px;font-size:13px;background:#fff}.sheet{max-width:850px;margin:0 auto}.header{text-align:center;position:relative;padding:2px 0 15px;border-bottom:1px solid #777}.logo{position:absolute;left:12px;top:2px;width:92px;height:112px;object-fit:contain}.brand{margin-left:95px}.brand{position:relative;padding-left:82px}.invoice-logo{position:absolute;left:0;top:0;width:68px;height:68px;object-fit:contain}.brand h1{font-family:Arial,sans-serif;font-size:27px;color:#142b80;margin:2px 0 4px;letter-spacing:.5px}.brand p{margin:2px 0;color:#172b78;font-size:13px}.brand .hotline{font-weight:bold}.doc-title{text-align:right;font-size:30px;margin:8px 22px 14px}.meta{display:flex;justify-content:space-between;gap:20px;margin:0 4px 22px;font-size:14px}.meta .to{min-width:48%}.meta .ref{text-align:left;line-height:1.65}.subject{font-weight:bold;text-decoration:underline;font-size:16px;margin:0 4px 7px}.items{width:100%;border-collapse:collapse;table-layout:fixed}.items th,.items td{border:1px solid #555;padding:8px 7px}.items th{text-align:center;font-weight:bold;background:#f7f7f7}.items th:nth-child(1){width:7%}.items th:nth-child(2){width:47%}.items th:nth-child(3){width:12%}.items th:nth-child(4){width:16%}.items th:nth-child(5){width:18%}.center{text-align:center}.num{text-align:right;white-space:nowrap}.totals{width:100%;border-collapse:collapse}.totals td{border:1px solid #555;padding:5px 8px}.totals td:first-child{text-align:right;font-weight:bold;width:78%}.totals td:last-child{text-align:right;width:22%}.totals .grand{font-weight:bold;font-size:15px}.terms{margin-top:18px}.terms h3{font-size:14px;margin:0 0 5px}.terms p{margin:3px 0 3px 22px;line-height:1.5;white-space:pre-line}.bank-title{margin:18px 4px 7px}.bank-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:0 4px}.bank{line-height:1.55}.bank h4{text-align:center;margin:0 0 5px}.bank strong{font-weight:bold}.bank+ .bank{border-left:1px solid #aaa;padding-left:18px}.thanks{margin:28px 4px 22px}.signature{margin:0 4px 22px;line-height:1.5}.signature strong{display:block;margin-left:14px}.footer{text-align:center;color:#172b78;font-weight:bold;margin:25px 0 0;font-size:13px}.footer a{display:inline-block;margin-top:7px;color:#172b78;font-family:Arial,sans-serif;font-weight:normal}.notes{margin-top:12px}@page{size:A4;margin:12mm}@media print{body{padding:0}.sheet{max-width:none}.no-print{display:none!important}}
   </style></head><body><main class="sheet">
     <header class="header"><img class="logo" src="${logoUrl}" alt="GIS Curtain Décor logo"><div class="brand"><h1>GIS CURTAIN DÉCOR</h1><p># 627/C, Panagoda, Homagama.</p><p>Branch: Balagolla, Kandy.</p><p>Email: giscurtains@gmail.com</p><p class="hotline">Hotline: 0703 633319&nbsp;&nbsp; Mobile: 0762 609695</p></div></header>
@@ -216,7 +250,14 @@ function printQuotationDocument(quotation, items){
     <div class="thanks">Thanking You.</div><div class="signature">Ishan Pathirathna<strong>Proprietor</strong></div>
     <footer class="footer">“BRINGING INTERIORS TO LIFE, YOUR THOUGHTS OUR DESIGN”<br><a href="https://giscurtaindecor.lk/" target="_blank" rel="noopener">Visit our Website</a></footer>
     <div class="no-print" style="text-align:center;margin-top:22px"><button onclick="window.print()" style="padding:11px 24px;background:#172b78;color:#fff;border:0;border-radius:4px;cursor:pointer">Print / Save as PDF</button></div>
-  </main><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),450));</script></body></html>`);
+  </main><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),450));</script></body></html>`;
+}
+
+function printQuotationDocument(quotation, items){
+  const win=window.open('', '_blank', 'width=1000,height=800');
+  if(!win){showToast('Please allow pop-ups to save the quotation PDF.');return;}
+  win.document.open();
+  win.document.write(buildQuotationHtml(quotation,items));
   win.document.close();
 }
 
