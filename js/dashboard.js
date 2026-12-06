@@ -166,7 +166,7 @@ async function openResult(type,id){
 }
 function shareQuotationViaWhatsApp(quotation){
   const rawPhone=String(quotation.phone||'').trim();
-  const digits=rawPhone.replace(/\\D/g,'');
+  const digits=rawPhone.replace(/\D/g,'');
   let internationalPhone='';
   if(digits){
     if(digits.startsWith('00')) internationalPhone=digits.slice(2);
@@ -175,8 +175,7 @@ function shareQuotationViaWhatsApp(quotation){
     else if(digits.length===9) internationalPhone='94'+digits;
     else internationalPhone=digits;
   }
-  const reference=quotation.display_ref||quotation.id||'';
-  const message=`Hello ${quotation.customer_name||'Customer'},\\n\\nPlease find your quotation details from GIS Curtain Décor.\\nQuotation: ${reference}\\nTotal: ${money(quotation.total)}\\n\\nThank you.`;
+  const message=`Hello ${quotation.customer_name||'Customer'},\n\nPlease find the quotation from GIS Curtain Décor attached.\n\nThank you.`;
   const whatsappUrl=internationalPhone
     ? `https://wa.me/${internationalPhone}?text=${encodeURIComponent(message)}`
     : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
@@ -186,9 +185,9 @@ function shareQuotationViaWhatsApp(quotation){
     return;
   }
   if(internationalPhone){
-    showToast('WhatsApp chat opened. Save the quotation PDF, then attach it in the chat.');
+    showToast('WhatsApp chat opened. Save the quotation as PDF, then attach it in the chat.');
   }else{
-    showToast('WhatsApp share screen opened. Save the quotation PDF, then choose a contact.');
+    showToast('WhatsApp opened. Choose a contact, then attach the saved quotation PDF.');
   }
 }
 
