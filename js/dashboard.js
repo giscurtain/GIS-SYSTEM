@@ -149,17 +149,19 @@ async function openResult(type,id){
         : `<div class="placeholder-actions"><button class="gold-button" id="convertInvoiceButton" data-quotation-id="${escapeHtml(record.id)}" type="button">Create Invoice from this Quotation</button></div>`)
       : '';
     const quotationPdfAction=type==='quotation'?`<div class="placeholder-actions"><button class="gold-button" id="printQuotationButton" type="button">Save Quotation PDF</button><button class="outline-button" id="whatsappQuotationButton" type="button">Share via WhatsApp</button></div>`:'';
-    const invoiceActions=type==='invoice'?`<div class="placeholder-actions"><button class="gold-button" id="printInvoiceButton" type="button">Print / Save Invoice PDF</button></div>`:'';
+    const invoiceActions=type==='invoice'?`<div class="placeholder-actions"><button class="gold-button" id="printInvoiceButton" type="button">Print / Save Invoice PDF</button><button class="outline-button" id="whatsappInvoiceButton" type="button">Share via WhatsApp</button></div>`:'';
     host.innerHTML=`<div class="detail-top"><div><p class="eyebrow">${type==='quotation'?'QUOTATION DETAILS':'INVOICE DETAILS'}</p><h2 class="detail-title">${escapeHtml(record.display_ref||record.id)}</h2><div class="detail-meta">Customer: ${escapeHtml(record.customer_name)}<br>Phone: ${escapeHtml(record.phone||'')}<br>Date: ${escapeHtml(record.quotation_date||record.invoice_date||'')}<br>Status: ${escapeHtml(record.status)}${type==='invoice'?`<br>Quotation Ref: ${escapeHtml(record.quotation_ref||record.quotation_id||'—')}`:''}${type==='quotation'&&record.historical_ref?`<br>Previous Reference: ${escapeHtml(record.historical_ref)}`:''}</div></div><strong>${money(record.total)}</strong></div><div class="detail-block"><h3>ITEMS (${items.length})</h3>${items.map(x=>`<div class="mini-record"><strong>${escapeHtml(x.description)}</strong><span>${x.qty} × ${money(x.rate)} = ${money(x.amount)}</span></div>`).join('')||'<p class="detail-meta">No items.</p>'}</div><div class="detail-meta" style="margin-top:12px">Subtotal: ${money(record.subtotal)} · Discount: ${money(record.discount)} · Advance: ${money(record.advance)} · Balance: ${money(record.balance)}</div>${quotationActions}${quotationPdfAction}${invoiceActions}`;
     if(type==='quotation'){
       const printButton=$('printQuotationButton');
       printButton.addEventListener('click',()=>printQuotationDocument(record,items));
       const whatsappButton=$('whatsappQuotationButton');
-      whatsappButton.addEventListener('click',()=>shareQuotationViaWhatsApp(record,items));
+      whatsappButton.addEventListener('click',()=>shareDocumentViaWhatsApp('quotation',record,items));
     }
     if(type==='invoice'){
       const printButton=$('printInvoiceButton');
       printButton.addEventListener('click',()=>printInvoiceDocument(record,items));
+      const whatsappButton=$('whatsappInvoiceButton');
+      whatsappButton.addEventListener('click',()=>shareDocumentViaWhatsApp('invoice',record,items));
     }
     host.classList.remove('hidden');host.scrollIntoView({behavior:'smooth',block:'nearest'});
   } catch(err){showToast(err.message);}
@@ -187,42 +189,48 @@ function whatsappPhone(quotation){
   return digits;
 }
 
-async function shareQuotationViaWhatsApp(quotation, items){
-  const button=$('whatsappQuotationButton');
+async function shareDocumentViaWhatsApp(type, record, items){
+  const button=$(type==='quotation'?'whatsappQuotationButton':'whatsappInvoiceButton');
   if(button){button.disabled=true;button.textContent='Preparing PDF…';}
+  let frame;
   try{
     const html2pdf=await loadHtml2Pdf();
-    const frame=document.createElement('iframe');
+    frame=document.createElement('iframe');
     frame.style.cssText='position:fixed;left:-10000px;top:0;width:1000px;height:1400px;border:0;';
     document.body.appendChild(frame);
-    const html=buildQuotationHtml(quotation,items).replace(/<div class="no-print"[\s\S]*?<\/div>\s*<\/main>/,'</main>').replace(/<script>[\s\S]*?<\/script>/g,'');
+    const html=(type==='quotation'?buildQuotationHtml(record,items):buildInvoiceHtml(record,items))
+      .replace(/<div class="no-print"[\s\S]*?<\/div>\s*<\/main>/,'</main>')
+      .replace(/<script>[\s\S]*?<\/script>/g,'');
     frame.contentDocument.open();frame.contentDocument.write(html);frame.contentDocument.close();
-    const image=frame.contentDocument.querySelector('.logo');
-    if(image && !image.complete) await new Promise(resolve=>{image.onload=resolve;image.onerror=resolve;});
+    const images=[...frame.contentDocument.images];
+    await Promise.all(images.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;})));
     await new Promise(resolve=>setTimeout(resolve,250));
+    const ref=String(record.display_ref||record.id||type).replace(/[^a-z0-9_-]/gi,'_');
+    const filename=`GIS-${type==='quotation'?'Quotation':'Invoice'}-${ref}.pdf`;
     const pdfBlob=await html2pdf().set({
-      margin:[10,10,10,10],filename:`GIS-Quotation-${String(quotation.display_ref||quotation.id||'').replace(/[^a-z0-9_-]/gi,'_')}.pdf`,
+      margin:[10,10,10,10],filename,
       image:{type:'jpeg',quality:0.96},html2canvas:{scale:2,useCORS:true,logging:false},
       jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
     }).from(frame.contentDocument.querySelector('.sheet')).outputPdf('blob');
-    frame.remove();
-    const file=new File([pdfBlob],`GIS-Quotation-${String(quotation.display_ref||quotation.id||'quotation').replace(/[^a-z0-9_-]/gi,'_')}.pdf`,{type:'application/pdf'});
-    const message='Hello, please find your quotation from GIS Curtain Décor. Thank you.';
+    frame.remove();frame=null;
+    const file=new File([pdfBlob],filename,{type:'application/pdf'});
+    const message=`Hello, please find your ${type} from GIS Curtain Décor. Thank you.`;
     if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
-      await navigator.share({files:[file],title:'GIS Curtain Décor Quotation',text:message});
+      await navigator.share({files:[file],title:`GIS Curtain Décor ${type==='quotation'?'Quotation':'Invoice'}`,text:message});
       showToast('Share menu opened. Select WhatsApp and the customer chat.');
       return;
     }
     const url=URL.createObjectURL(pdfBlob);
     const a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
-    const phone=whatsappPhone(quotation);
+    const phone=whatsappPhone(record);
     const waUrl=phone?`https://wa.me/${phone}?text=${encodeURIComponent(message)}`:`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     window.open(waUrl,'_blank','noopener,noreferrer');
     showToast('PDF downloaded. Attach it in the WhatsApp chat.');
   }catch(error){
-    showToast(error.message||'Could not prepare the quotation PDF.');
+    showToast(error.message||`Could not prepare the ${type} PDF.`);
   }finally{
+    if(frame)frame.remove();
     if(button){button.disabled=false;button.textContent='Share via WhatsApp';}
   }
 }
@@ -261,17 +269,19 @@ function printQuotationDocument(quotation, items){
   win.document.close();
 }
 
-function printInvoiceDocument(invoice, items){
+function buildInvoiceHtml(invoice, items){
   const logoUrl=new URL("assets/gis-curtain-icon.png",window.location.href).href;
-  const win=window.open('', '_blank', 'width=900,height=700');
-  if(!win){showToast('Please allow pop-ups to print the invoice.');return;}
   const itemRows=items.map((item,index)=>`<tr><td>${index+1}</td><td>${escapeHtml(item.description)}</td><td class="num">${Number(item.qty).toLocaleString('en-US')}</td><td class="num">${money(item.rate)}</td><td class="num">${money(item.amount)}</td></tr>`).join('');
   const notes=invoice.notes?`<section><h3>Notes</h3><p>${escapeHtml(invoice.notes).replace(/\n/g,'<br>')}</p></section>`:'';
   const terms=invoice.terms?`<section><h3>Terms &amp; Conditions</h3><p>${escapeHtml(invoice.terms).replace(/\n/g,'<br>')}</p></section>`:'';
-  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(invoice.id)}</title><style>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(invoice.display_ref||invoice.id)}</title><style>
     *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#24231f;margin:0;padding:36px;font-size:12px}.sheet{max-width:800px;margin:auto}.head{display:flex;justify-content:space-between;gap:20px;border-bottom:3px solid #b88b43;padding-bottom:20px}.brand{position:relative;padding-left:82px}.invoice-logo{position:absolute;left:0;top:0;width:68px;height:68px;object-fit:contain}.brand h1{font-family:Arial,sans-serif;font-size:27px;margin:0 0 6px}.brand p,.meta p{margin:4px 0;color:#666}.tag{text-align:right}.tag h2{font-size:26px;letter-spacing:3px;margin:0;color:#b88b43}.tag p{margin:6px 0}.parties{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:26px 0}.parties h3,section h3{font-size:10px;letter-spacing:1.5px;color:#9b7438;text-transform:uppercase}.parties p{margin:5px 0}.items{width:100%;border-collapse:collapse;margin-top:12px}.items th{background:#292821;color:white;text-align:left;padding:11px 9px;font-size:10px}.items td{padding:11px 9px;border-bottom:1px solid #e8e3da}.num{text-align:right;white-space:nowrap}.totals{width:300px;margin:20px 0 0 auto}.totals div{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #eee}.totals .grand{font-size:16px;font-weight:bold;border-top:2px solid #b88b43;margin-top:5px;padding-top:12px}.totals .balance{font-size:14px;font-weight:bold;color:#946d31}.notes{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:26px}.notes section{border-top:1px solid #e7e1d7;padding-top:10px}.notes p{line-height:1.55;white-space:normal}.footer{border-top:1px solid #ddd;margin-top:35px;padding-top:14px;text-align:center;color:#777;font-size:10px}.footer strong{display:block;color:#333;letter-spacing:1px;margin-bottom:5px}@media print{body{padding:0}.sheet{max-width:none}.no-print{display:none!important}}
-  </style></head><body><main class="sheet"><header class="head"><div class="brand"><img class="invoice-logo" src="${logoUrl}" alt="GIS Curtain Décor"><h1>GIS CURTAIN DÉCOR</h1><p>Bringing interiors to life, your thoughts our design</p><p>Hotline: 0703 633319 · Mobile: 0762 609695</p><p>Email: giscurtains@gmail.com</p></div><div class="tag"><h2>INVOICE</h2><p><strong>${escapeHtml(invoice.display_ref||invoice.id)}</strong></p><p>Date: ${escapeHtml(invoice.invoice_date||'')}</p><p>Status: ${escapeHtml(invoice.status||'Issued')}</p></div></header><div class="parties"><div><h3>Bill To</h3><p><strong>${escapeHtml(invoice.customer_name||'')}</strong></p><p>${escapeHtml(invoice.phone||'')}</p>${invoice.second_phone?`<p>${escapeHtml(invoice.second_phone)}</p>`:''}</div><div><h3>Reference</h3><p>Quotation: ${escapeHtml(invoice.quotation_ref||invoice.quotation_id||'—')}</p><p>Customer ID: ${escapeHtml(invoice.customer_id||'—')}</p></div></div><table class="items"><thead><tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">Rate (LKR)</th><th class="num">Amount (LKR)</th></tr></thead><tbody>${itemRows}</tbody></table><div class="totals"><div><span>Subtotal</span><strong>${money(invoice.subtotal)}</strong></div><div><span>Discount</span><strong>${money(invoice.discount)}</strong></div><div><span>Total</span><strong>${money(invoice.total)}</strong></div><div><span>Advance Paid</span><strong>${money(invoice.advance)}</strong></div><div class="balance"><span>Balance Due</span><strong>${money(invoice.balance)}</strong></div></div><div class="notes">${notes}${terms}</div><footer class="footer"><strong>GIS CURTAIN DÉCOR</strong>Thank you for your business.<br><a href="https://giscurtaindecor.lk/" target="_blank" rel="noopener">Visit our Website</a></footer><div class="no-print" style="text-align:center;margin-top:25px"><button onclick="window.print()" style="padding:12px 24px;background:#b88b43;color:#fff;border:0;border-radius:6px;cursor:pointer">Print / Save as PDF</button></div></main><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),350));</script></body></html>`);
-  win.document.close();
+  </style></head><body><main class="sheet"><header class="head"><div class="brand"><img class="invoice-logo" src="${logoUrl}" alt="GIS Curtain Décor"><h1>GIS CURTAIN DÉCOR</h1><p>Bringing interiors to life, your thoughts our design</p><p>Hotline: 0703 633319 · Mobile: 0762 609695</p><p>Email: giscurtains@gmail.com</p></div><div class="tag"><h2>INVOICE</h2><p><strong>${escapeHtml(invoice.display_ref||invoice.id)}</strong></p><p>Date: ${escapeHtml(invoice.invoice_date||'')}</p><p>Status: ${escapeHtml(invoice.status||'Issued')}</p></div></header><div class="parties"><div><h3>Bill To</h3><p><strong>${escapeHtml(invoice.customer_name||'')}</strong></p><p>${escapeHtml(invoice.phone||'')}</p>${invoice.second_phone?`<p>${escapeHtml(invoice.second_phone)}</p>`:''}</div><div><h3>Reference</h3><p>Quotation: ${escapeHtml(invoice.quotation_ref||invoice.quotation_id||'—')}</p><p>Customer ID: ${escapeHtml(invoice.customer_id||'—')}</p></div></div><table class="items"><thead><tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">Rate (LKR)</th><th class="num">Amount (LKR)</th></tr></thead><tbody>${itemRows}</tbody></table><div class="totals"><div><span>Subtotal</span><strong>${money(invoice.subtotal)}</strong></div><div><span>Discount</span><strong>${money(invoice.discount)}</strong></div><div><span>Total</span><strong>${money(invoice.total)}</strong></div><div><span>Advance Paid</span><strong>${money(invoice.advance)}</strong></div><div class="balance"><span>Balance Due</span><strong>${money(invoice.balance)}</strong></div></div><div class="notes">${notes}${terms}</div><footer class="footer"><strong>GIS CURTAIN DÉCOR</strong>Thank you for your business.<br><a href="https://giscurtaindecor.lk/" target="_blank" rel="noopener">Visit our Website</a></footer><div class="no-print" style="text-align:center;margin-top:25px"><button onclick="window.print()" style="padding:12px 24px;background:#b88b43;color:#fff;border:0;border-radius:6px;cursor:pointer">Print / Save Invoice PDF</button></div></main><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),350));</script></body></html>`;
+}
+function printInvoiceDocument(invoice, items){
+  const win=window.open('', '_blank', 'width=900,height=700');
+  if(!win){showToast('Please allow pop-ups to print the invoice.');return;}
+  win.document.open();win.document.write(buildInvoiceHtml(invoice,items));win.document.close();
 }
 
 async function showCustomer(id){
