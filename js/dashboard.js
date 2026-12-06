@@ -25,11 +25,9 @@ function setPage(page){
   $("simplePage").classList.add("hidden");
   $("quotationFormPage").classList.add("hidden");
   $("invoiceFormPage").classList.add("hidden");
-  $("customerFormPage")?.classList.add("hidden");
   $("customerDetail").classList.add("hidden");
   if(page==="Dashboard"){$("dashboardPage").classList.remove("hidden");}
   else if(page==="Create Quotation"){$("quotationFormPage").classList.remove("hidden");}
-  else if(page==="Add Customers"){$("customerFormPage").classList.remove("hidden");}
   else if(page==="Create Invoice"){
     $("invoiceFormPage").classList.remove("hidden");
     // Always show the first editable invoice item row, matching the quotation form.
@@ -145,20 +143,55 @@ async function openResult(type,id){
       linkedInvoiceId = (linked.results||[]).find(item => item.quotation_id===record.id)?.id || null;
     }
     const canInvoice=type==='quotation' && !linkedInvoiceId;
-    const quotationActions=type==='quotation' ? (linkedInvoiceId
-      ? `<div class="placeholder-actions"><button class="gold-button" id="openLinkedInvoiceButton" data-invoice-id="${escapeHtml(linkedInvoiceId)}" type="button">Open Existing Invoice</button></div>`
-      : `<div class="placeholder-actions"><button class="gold-button" id="convertInvoiceButton" data-quotation-id="${escapeHtml(record.id)}" type="button">Create Invoice with This Quotation</button></div>`) : '';
-    const shareActions=`<div class="placeholder-actions"><button class="outline-button" id="shareRecordButton" type="button">Share</button><button class="outline-button" id="whatsappRecordButton" type="button">WhatsApp</button><button class="outline-button" id="savePdfRecordButton" type="button">Save PDF</button><button class="outline-button" id="deleteRecordButton" type="button">Delete</button></div>`;
-    host.innerHTML=`<div class="detail-top"><div><p class="eyebrow">${type==='quotation'?'QUOTATION DETAILS':'INVOICE DETAILS'}</p><h2 class="detail-title">${escapeHtml(record.display_ref||record.id)}</h2><div class="detail-meta">Customer: ${escapeHtml(record.customer_name)}<br>Phone: ${escapeHtml(record.phone||'')}<br>Date: ${escapeHtml(record.quotation_date||record.invoice_date||'')}<br>Status: ${escapeHtml(record.status)}${type==='invoice'?`<br>Quotation Ref: ${escapeHtml(record.quotation_ref||record.quotation_id||'—')}`:''}${type==='quotation'&&record.historical_ref?`<br>Previous Reference: ${escapeHtml(record.historical_ref)}`:''}</div></div><strong>${money(record.total)}</strong></div><div class="detail-block"><h3>ITEMS (${items.length})</h3>${items.map(x=>`<div class="mini-record"><strong>${escapeHtml(x.description)}</strong><span>${x.qty} × ${money(x.rate)} = ${money(x.amount)}</span></div>`).join('')||'<p class="detail-meta">No items.</p>'}</div><div class="detail-meta" style="margin-top:12px">Total: ${money(record.subtotal)} · Installation: ${money(record.installation_charges||0)} · Transport: ${money(record.transport_charges||0)} · Grand Total: ${money(record.grand_total||record.total)} · Discount: ${money(record.discount)} · Net Total: ${money(record.total)} · Advance: ${money(record.advance)} · Balance: ${money(record.balance)}</div>${quotationActions}${shareActions}`;
-    const printRecord=()=>type==='quotation'?printQuotationDocument(record,items):printInvoiceDocument(record,items);
-    $('savePdfRecordButton').addEventListener('click',printRecord);
-    const shareText=`GIS Curtain Décor ${type}: ${record.display_ref||record.id} | ${money(record.total)}`;
-    $('shareRecordButton').addEventListener('click',async()=>{if(navigator.share){try{await navigator.share({title:'GIS Curtain Décor',text:shareText});}catch(e){}}else{await navigator.clipboard.writeText(shareText);showToast('Share details copied.');}});
-    $('whatsappRecordButton').addEventListener('click',()=>window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`,'_blank','noopener'));
-    $('deleteRecordButton').addEventListener('click',async()=>{if(!confirm(`Delete ${type} ${record.display_ref||record.id}? This cannot be undone.`))return;try{await api(`/${type==='quotation'?'quotations':'invoices'}/${encodeURIComponent(record.id)}`,{method:'DELETE'});showToast('Record deleted.');host.classList.add('hidden');await renderRecent();if(type==='quotation')await renderNewQuotationRecords();else await renderInvoices();}catch(e){showToast(e.message);}});
+    const quotationActions=type==='quotation'
+      ? (linkedInvoiceId
+        ? `<div class="placeholder-actions"><button class="gold-button" id="openLinkedInvoiceButton" data-invoice-id="${escapeHtml(linkedInvoiceId)}" type="button">Open Existing Invoice</button></div>`
+        : `<div class="placeholder-actions"><button class="gold-button" id="convertInvoiceButton" data-quotation-id="${escapeHtml(record.id)}" type="button">Create Invoice from this Quotation</button></div>`)
+      : '';
+    const quotationPdfAction=type==='quotation'?`<div class="placeholder-actions"><button class="gold-button" id="printQuotationButton" type="button">Save Quotation PDF</button><button class="outline-button" id="whatsappQuotationButton" type="button">Share via WhatsApp</button></div>`:'';
+    const invoiceActions=type==='invoice'?`<div class="placeholder-actions"><button class="gold-button" id="printInvoiceButton" type="button">Print / Save Invoice PDF</button></div>`:'';
+    host.innerHTML=`<div class="detail-top"><div><p class="eyebrow">${type==='quotation'?'QUOTATION DETAILS':'INVOICE DETAILS'}</p><h2 class="detail-title">${escapeHtml(record.display_ref||record.id)}</h2><div class="detail-meta">Customer: ${escapeHtml(record.customer_name)}<br>Phone: ${escapeHtml(record.phone||'')}<br>Date: ${escapeHtml(record.quotation_date||record.invoice_date||'')}<br>Status: ${escapeHtml(record.status)}${type==='invoice'?`<br>Quotation Ref: ${escapeHtml(record.quotation_ref||record.quotation_id||'—')}`:''}${type==='quotation'&&record.historical_ref?`<br>Previous Reference: ${escapeHtml(record.historical_ref)}`:''}</div></div><strong>${money(record.total)}</strong></div><div class="detail-block"><h3>ITEMS (${items.length})</h3>${items.map(x=>`<div class="mini-record"><strong>${escapeHtml(x.description)}</strong><span>${x.qty} × ${money(x.rate)} = ${money(x.amount)}</span></div>`).join('')||'<p class="detail-meta">No items.</p>'}</div><div class="detail-meta" style="margin-top:12px">Subtotal: ${money(record.subtotal)} · Discount: ${money(record.discount)} · Advance: ${money(record.advance)} · Balance: ${money(record.balance)}</div>${quotationActions}${quotationPdfAction}${invoiceActions}`;
+    if(type==='quotation'){
+      const printButton=$('printQuotationButton');
+      printButton.addEventListener('click',()=>printQuotationDocument(record,items));
+      const whatsappButton=$('whatsappQuotationButton');
+      whatsappButton.addEventListener('click',()=>shareQuotationViaWhatsApp(record));
+    }
+    if(type==='invoice'){
+      const printButton=$('printInvoiceButton');
+      printButton.addEventListener('click',()=>printInvoiceDocument(record,items));
+    }
     host.classList.remove('hidden');host.scrollIntoView({behavior:'smooth',block:'nearest'});
   } catch(err){showToast(err.message);}
 }
+function shareQuotationViaWhatsApp(quotation){
+  const rawPhone=String(quotation.phone||'').trim();
+  const digits=rawPhone.replace(/\\D/g,'');
+  let internationalPhone='';
+  if(digits){
+    if(digits.startsWith('00')) internationalPhone=digits.slice(2);
+    else if(digits.startsWith('0')) internationalPhone='94'+digits.slice(1);
+    else if(digits.startsWith('94')) internationalPhone=digits;
+    else if(digits.length===9) internationalPhone='94'+digits;
+    else internationalPhone=digits;
+  }
+  const reference=quotation.display_ref||quotation.id||'';
+  const message=`Hello ${quotation.customer_name||'Customer'},\\n\\nPlease find your quotation details from GIS Curtain Décor.\\nQuotation: ${reference}\\nTotal: ${money(quotation.total)}\\n\\nThank you.`;
+  const whatsappUrl=internationalPhone
+    ? `https://wa.me/${internationalPhone}?text=${encodeURIComponent(message)}`
+    : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+  const opened=window.open(whatsappUrl,'_blank','noopener,noreferrer');
+  if(!opened){
+    showToast('Please allow pop-ups to open WhatsApp.');
+    return;
+  }
+  if(internationalPhone){
+    showToast('WhatsApp chat opened. Save the quotation PDF, then attach it in the chat.');
+  }else{
+    showToast('WhatsApp share screen opened. Save the quotation PDF, then choose a contact.');
+  }
+}
+
 function printQuotationDocument(quotation, items){
   const win=window.open('', '_blank', 'width=1000,height=800');
   if(!win){showToast('Please allow pop-ups to save the quotation PDF.');return;}
@@ -177,7 +210,7 @@ function printQuotationDocument(quotation, items){
     <div class="meta"><div class="to">To: <strong>${escapeHtml(quotation.customer_name||'')}</strong><br>${escapeHtml(quotation.phone||'')}</div><div class="ref">Date: ${escapeHtml(displayDate)}<br>Ref. No: ${escapeHtml(quotation.display_ref||quotation.id)}</div></div>
     <div class="subject">Supply, Delivery &amp; Installation of Curtain Décor</div>
     <table class="items"><thead><tr><th>S/N</th><th>Description</th><th>QTY</th><th>Rate LKR</th><th>Total LKR</th></tr></thead><tbody>${itemRows}</tbody></table>
-    <table class="totals"><tr class="grand"><td>Total</td><td>${money(quotation.subtotal)}</td></tr><tr><td>Installation Charges</td><td>${money(quotation.installation_charges||0)}</td></tr><tr><td>Transport Charges</td><td>${money(quotation.transport_charges||0)}</td></tr><tr class="grand"><td>Grand Total</td><td>${money(quotation.grand_total||quotation.total)}</td></tr><tr><td>Discount</td><td>${money(quotation.discount)}</td></tr><tr class="grand"><td>Net Total</td><td>${money(quotation.total)}</td></tr><tr><td>Advance Paid</td><td>${money(quotation.advance)}</td></tr><tr class="grand"><td>Balance to be Paid</td><td>${money(quotation.balance)}</td></tr></table>
+    <table class="totals"><tr><td>Subtotal</td><td>${money(quotation.subtotal)}</td></tr><tr><td>Discount</td><td>${money(quotation.discount)}</td></tr><tr class="grand"><td>Net Total</td><td>${money(quotation.total)}</td></tr><tr><td>Advance Paid</td><td>${money(quotation.advance)}</td></tr><tr class="grand"><td>Balance to be Paid</td><td>${money(quotation.balance)}</td></tr></table>
     <section class="terms"><h3>Terms &amp; Conditions:</h3><p>${escapeHtml(termsText)}</p></section>${notes}
     <div class="bank-title"><strong>Payment Details for CHEQUE &amp; ONLINE Transfers:</strong></div>
     <div class="bank-grid"><div class="bank"><h4>01</h4>Bank: National Development Bank (NDB)<br>Acc. Name: <strong>GIS Curtain Emporium</strong><br>Acc. No: LKR 101001010698 / Current Account<br>Branch: Homagama</div><div class="bank"><h4>02</h4>Bank: People’s Bank<br>Acc. Name: <strong>GIS Curtain Emporium</strong><br>Acc. No: 335100170023108 / Current Account<br>Branch: Nugegoda City</div></div>
@@ -197,7 +230,7 @@ function printInvoiceDocument(invoice, items){
   const terms=invoice.terms?`<section><h3>Terms &amp; Conditions</h3><p>${escapeHtml(invoice.terms).replace(/\n/g,'<br>')}</p></section>`:'';
   win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(invoice.id)}</title><style>
     *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#24231f;margin:0;padding:36px;font-size:12px}.sheet{max-width:800px;margin:auto}.head{display:flex;justify-content:space-between;gap:20px;border-bottom:3px solid #b88b43;padding-bottom:20px}.brand{position:relative;padding-left:82px}.invoice-logo{position:absolute;left:0;top:0;width:68px;height:68px;object-fit:contain}.brand h1{font-family:Arial,sans-serif;font-size:27px;margin:0 0 6px}.brand p,.meta p{margin:4px 0;color:#666}.tag{text-align:right}.tag h2{font-size:26px;letter-spacing:3px;margin:0;color:#b88b43}.tag p{margin:6px 0}.parties{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:26px 0}.parties h3,section h3{font-size:10px;letter-spacing:1.5px;color:#9b7438;text-transform:uppercase}.parties p{margin:5px 0}.items{width:100%;border-collapse:collapse;margin-top:12px}.items th{background:#292821;color:white;text-align:left;padding:11px 9px;font-size:10px}.items td{padding:11px 9px;border-bottom:1px solid #e8e3da}.num{text-align:right;white-space:nowrap}.totals{width:300px;margin:20px 0 0 auto}.totals div{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #eee}.totals .grand{font-size:16px;font-weight:bold;border-top:2px solid #b88b43;margin-top:5px;padding-top:12px}.totals .balance{font-size:14px;font-weight:bold;color:#946d31}.notes{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:26px}.notes section{border-top:1px solid #e7e1d7;padding-top:10px}.notes p{line-height:1.55;white-space:normal}.footer{border-top:1px solid #ddd;margin-top:35px;padding-top:14px;text-align:center;color:#777;font-size:10px}.footer strong{display:block;color:#333;letter-spacing:1px;margin-bottom:5px}@media print{body{padding:0}.sheet{max-width:none}.no-print{display:none!important}}
-  </style></head><body><main class="sheet"><header class="head"><div class="brand"><img class="invoice-logo" src="${logoUrl}" alt="GIS Curtain Décor"><h1>GIS CURTAIN DÉCOR</h1><p>Bringing interiors to life, your thoughts our design</p><p>Hotline: 0703 633319 · Mobile: 0762 609695</p><p>Email: giscurtains@gmail.com</p></div><div class="tag"><h2>INVOICE</h2><p><strong>${escapeHtml(invoice.display_ref||invoice.id)}</strong></p><p>Date: ${escapeHtml(invoice.invoice_date||'')}</p><p>Status: ${escapeHtml(invoice.status||'Issued')}</p></div></header><div class="parties"><div><h3>Bill To</h3><p><strong>${escapeHtml(invoice.customer_name||'')}</strong></p><p>${escapeHtml(invoice.phone||'')}</p>${invoice.second_phone?`<p>${escapeHtml(invoice.second_phone)}</p>`:''}</div><div><h3>Reference</h3><p>Quotation: ${escapeHtml(invoice.quotation_ref||invoice.quotation_id||'—')}</p><p>Customer ID: ${escapeHtml(invoice.customer_id||'—')}</p></div></div><table class="items"><thead><tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">Rate (LKR)</th><th class="num">Amount (LKR)</th></tr></thead><tbody>${itemRows}</tbody></table><div class="totals"><div><span>Total</span><strong>${money(invoice.subtotal)}</strong></div><div><span>Installation Charges</span><strong>${money(invoice.installation_charges||0)}</strong></div><div><span>Transport Charges</span><strong>${money(invoice.transport_charges||0)}</strong></div><div class="grand"><span>Grand Total</span><strong>${money(invoice.grand_total||invoice.total)}</strong></div><div><span>Discount</span><strong>${money(invoice.discount)}</strong></div><div class="grand"><span>Net Total</span><strong>${money(invoice.total)}</strong></div><div><span>Advance Paid</span><strong>${money(invoice.advance)}</strong></div><div class="balance"><span>Balance to be Paid</span><strong>${money(invoice.balance)}</strong></div></div><div class="notes">${notes}${terms}</div><footer class="footer"><strong>GIS CURTAIN DÉCOR</strong>Thank you for your business.<br><a href="https://giscurtaindecor.lk/" target="_blank" rel="noopener">Visit our Website</a></footer><div class="no-print" style="text-align:center;margin-top:25px"><button onclick="window.print()" style="padding:12px 24px;background:#b88b43;color:#fff;border:0;border-radius:6px;cursor:pointer">Print / Save as PDF</button></div></main><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),350));</script></body></html>`);
+  </style></head><body><main class="sheet"><header class="head"><div class="brand"><img class="invoice-logo" src="${logoUrl}" alt="GIS Curtain Décor"><h1>GIS CURTAIN DÉCOR</h1><p>Bringing interiors to life, your thoughts our design</p><p>Hotline: 0703 633319 · Mobile: 0762 609695</p><p>Email: giscurtains@gmail.com</p></div><div class="tag"><h2>INVOICE</h2><p><strong>${escapeHtml(invoice.display_ref||invoice.id)}</strong></p><p>Date: ${escapeHtml(invoice.invoice_date||'')}</p><p>Status: ${escapeHtml(invoice.status||'Issued')}</p></div></header><div class="parties"><div><h3>Bill To</h3><p><strong>${escapeHtml(invoice.customer_name||'')}</strong></p><p>${escapeHtml(invoice.phone||'')}</p>${invoice.second_phone?`<p>${escapeHtml(invoice.second_phone)}</p>`:''}</div><div><h3>Reference</h3><p>Quotation: ${escapeHtml(invoice.quotation_ref||invoice.quotation_id||'—')}</p><p>Customer ID: ${escapeHtml(invoice.customer_id||'—')}</p></div></div><table class="items"><thead><tr><th>#</th><th>Description</th><th class="num">Qty</th><th class="num">Rate (LKR)</th><th class="num">Amount (LKR)</th></tr></thead><tbody>${itemRows}</tbody></table><div class="totals"><div><span>Subtotal</span><strong>${money(invoice.subtotal)}</strong></div><div><span>Discount</span><strong>${money(invoice.discount)}</strong></div><div><span>Total</span><strong>${money(invoice.total)}</strong></div><div><span>Advance Paid</span><strong>${money(invoice.advance)}</strong></div><div class="balance"><span>Balance Due</span><strong>${money(invoice.balance)}</strong></div></div><div class="notes">${notes}${terms}</div><footer class="footer"><strong>GIS CURTAIN DÉCOR</strong>Thank you for your business.<br><a href="https://giscurtaindecor.lk/" target="_blank" rel="noopener">Visit our Website</a></footer><div class="no-print" style="text-align:center;margin-top:25px"><button onclick="window.print()" style="padding:12px 24px;background:#b88b43;color:#fff;border:0;border-radius:6px;cursor:pointer">Print / Save as PDF</button></div></main><script>window.addEventListener('load',()=>setTimeout(()=>window.print(),350));</script></body></html>`);
   win.document.close();
 }
 
@@ -302,7 +335,7 @@ document.querySelectorAll(".header-search-form").forEach(form => {
 function openInvoiceForm(){
   $("iCustomerName").value="";$("iPhone").value="";$("iSecondPhone").value="";
   $("iCustomerId").value="";$("iAddPhone").checked=false;$("iSecondPhoneWrap").classList.add("hidden");
-  $("iDiscount").value="0";$("iInstallation").value="0";$("iTransport").value="0";$("iAdvance").value="0";$("iNotes").value="";$("iTerms").value="";
+  $("iDiscount").value="0";$("iAdvance").value="0";$("iNotes").value="";$("iTerms").value="";
   $("invoiceItems").innerHTML="";addInvoiceItem();calculateInvoice();setPage("Create Invoice");
 }
 function addInvoiceItem(){
@@ -325,16 +358,15 @@ function readInvoiceRows(){
 }
 function calculateInvoice(){
   const rows=readInvoiceRows(),subtotal=rows.reduce((s,x)=>s+x.amount,0);
-  const installation=Math.max(0,Number($("iInstallation").value)||0),transport=Math.max(0,Number($("iTransport").value)||0),grand=subtotal+installation+transport;
-  const discount=Math.max(0,Number($("iDiscount").value)||0),total=Math.max(0,grand-discount);
+  const discount=Math.max(0,Number($("iDiscount").value)||0),total=Math.max(0,subtotal-discount);
   const advance=Math.max(0,Number($("iAdvance").value)||0);
-  $("iSubtotal").textContent=money(subtotal);$("iGrandTotal").textContent=money(grand);$("iFinalTotal").textContent=money(total);
+  $("iSubtotal").textContent=money(subtotal);$("iFinalTotal").textContent=money(total);
   $("iBalance").textContent=money(Math.max(0,total-advance));
   [...$("invoiceItems").querySelectorAll("tr")].forEach((tr,i)=>tr.querySelector(".item-amount").textContent=money(rows[i]?.amount||0));
 }
 $("addInvoiceItem").addEventListener("click",addInvoiceItem);
 $("iAddPhone").addEventListener("change",e=>$("iSecondPhoneWrap").classList.toggle("hidden",!e.target.checked));
-$("iDiscount").addEventListener("input",calculateInvoice);$("iInstallation").addEventListener("input",calculateInvoice);$("iTransport").addEventListener("input",calculateInvoice);
+$("iDiscount").addEventListener("input",calculateInvoice);
 $("iAdvance").addEventListener("input",calculateInvoice);
 $("cancelInvoice").addEventListener("click",()=>setPage("Invoices"));
 $("backToInvoices").addEventListener("click",()=>setPage("Invoices"));
@@ -342,11 +374,11 @@ $("invoiceForm").addEventListener("submit",async event=>{
   event.preventDefault();
   const name=$("iCustomerName").value.trim(),phone=$("iPhone").value.trim();
   const rows=readInvoiceRows().filter(x=>x.description.trim()&&x.qty>0);
-  if((name&&!phone)||(!name&&phone)){showToast("Enter both customer name and contact number, or leave both empty.");return;}
+  if(!name||!phone){showToast("Please enter customer name and contact number.");return;}
   if(!rows.length){showToast("Please add at least one valid invoice item.");return;}
   const subtotal=rows.reduce((s,x)=>s+x.amount,0),discount=Math.max(0,Number($("iDiscount").value)||0);
-  const installationCharges=Number($("iInstallation").value)||0,transportCharges=Number($("iTransport").value)||0,grandTotal=subtotal+installationCharges+transportCharges,total=Math.max(0,grandTotal-discount),advance=Math.max(0,Number($("iAdvance").value)||0);
-  const payload={customer:{name,phone,secondPhone:$("iSecondPhone").value.trim()},items:rows,subtotal,installationCharges,transportCharges,grandTotal,discount,total,advance,balance:Math.max(0,total-advance),notes:$("iNotes").value,terms:$("iTerms").value};
+  const total=Math.max(0,subtotal-discount),advance=Math.max(0,Number($("iAdvance").value)||0);
+  const payload={customer:{name,phone,secondPhone:$("iSecondPhone").value.trim()},items:rows,subtotal,discount,total,advance,balance:Math.max(0,total-advance),notes:$("iNotes").value,terms:$("iTerms").value};
   const submit=event.submitter;if(submit){submit.disabled=true;submit.dataset.originalText=submit.textContent;submit.textContent="Saving...";}
   try{
     const saved=await api("/invoices",{method:"POST",body:JSON.stringify(payload)});
@@ -361,7 +393,7 @@ $("invoiceForm").addEventListener("submit",async event=>{
 function openQuotationForm(){
   $("qCustomerName").value="";$("qPhone").value="";$("qSecondPhone").value="";
   $("qCustomerId").value="";$("qAddPhone").checked=false;$("qSecondPhoneWrap").classList.add("hidden");
-  $("qDiscount").value="0";$("qInstallation").value="0";$("qTransport").value="0";$("qAdvance").value="0";$("qNotes").value="";$("qTerms").value="";
+  $("qDiscount").value="0";$("qAdvance").value="0";$("qNotes").value="";$("qTerms").value="";
   $("quotationItems").innerHTML="";calculateQuotation();
   setPage("Create Quotation");
 }
@@ -385,17 +417,16 @@ function readQuotationRows(){
 }
 function calculateQuotation(){
   const subtotal=readQuotationRows().reduce((s,x)=>s+x.amount,0);
-  const installation=Math.max(0,Number($("qInstallation").value)||0),transport=Math.max(0,Number($("qTransport").value)||0),grand=subtotal+installation+transport;
   const discount=Math.max(0,Number($("qDiscount").value)||0);
-  const total=Math.max(0,grand-discount);
+  const total=Math.max(0,subtotal-discount);
   const advance=Math.max(0,Number($("qAdvance").value)||0);
-  $("qSubtotal").textContent=money(subtotal);$("qGrandTotal").textContent=money(grand);$("qFinalTotal").textContent=money(total);
+  $("qSubtotal").textContent=money(subtotal);$("qFinalTotal").textContent=money(total);
   $("qBalance").textContent=money(Math.max(0,total-advance));
   [...$("quotationItems").querySelectorAll("tr")].forEach((tr,i)=>{const r=readQuotationRows()[i];tr.querySelector(".item-amount").textContent=money(r.amount);});
 }
 $("addQuotationItem").addEventListener("click",addQuotationItem);
 $("qAddPhone").addEventListener("change",e=>$("qSecondPhoneWrap").classList.toggle("hidden",!e.target.checked));
-$("qDiscount").addEventListener("input",calculateQuotation);$("qInstallation").addEventListener("input",calculateQuotation);$("qTransport").addEventListener("input",calculateQuotation);
+$("qDiscount").addEventListener("input",calculateQuotation);
 $("qAdvance").addEventListener("input",calculateQuotation);
 $("backToQuotations").addEventListener("click",()=>setPage("New Quotation"));
 $("cancelQuotation").addEventListener("click",()=>setPage("New Quotation"));
@@ -432,11 +463,11 @@ $("quotationForm").addEventListener("submit",async event=>{
   event.preventDefault();
   const name=$("qCustomerName").value.trim(),phone=$("qPhone").value.trim();
   const rows=readQuotationRows().filter(x=>x.description.trim()&&x.qty>0);
-  if((name&&!phone)||(!name&&phone)){showToast("Enter both customer name and contact number, or leave both empty.");return;}
+  if(!name||!phone){showToast("Please enter customer name and contact number.");return;}
   if(!rows.length){showToast("Please add at least one valid quotation item.");return;}
   const subtotal=rows.reduce((sum,x)=>sum+x.amount,0),discount=Math.max(0,Number($("qDiscount").value)||0);
-  const installationCharges=Number($("qInstallation").value)||0,transportCharges=Number($("qTransport").value)||0,grandTotal=subtotal+installationCharges+transportCharges,total=Math.max(0,grandTotal-discount),advance=Math.max(0,Number($("qAdvance").value)||0);
-  const payload={customer:{name,phone,secondPhone:$("qSecondPhone").value.trim()},items:rows,subtotal,installationCharges,transportCharges,grandTotal,discount,total,advance,balance:Math.max(0,total-advance),notes:$("qNotes").value,terms:$("qTerms").value};
+  const total=Math.max(0,subtotal-discount),advance=Math.max(0,Number($("qAdvance").value)||0);
+  const payload={customer:{name,phone,secondPhone:$("qSecondPhone").value.trim()},items:rows,subtotal,discount,total,advance,balance:Math.max(0,total-advance),notes:$("qNotes").value,terms:$("qTerms").value};
   const submit=event.submitter; if(submit){submit.disabled=true;submit.dataset.originalText=submit.textContent;submit.textContent="Saving...";}
   try{
     const saved=await api('/quotations',{method:'POST',body:JSON.stringify(payload)});
@@ -446,7 +477,3 @@ $("quotationForm").addEventListener("submit",async event=>{
   }catch(err){showToast(`Save failed: ${err.message}`);}
   finally{if(submit){submit.disabled=false;submit.textContent=submit.dataset.originalText||"Save Draft";}}
 });
-
-
-// Standalone customer registration.
-$('customerForm')?.addEventListener('submit',async event=>{event.preventDefault();const payload={name:$('newCustomerName').value.trim(),phone:$('newCustomerPhone').value.trim(),secondPhone:$('newCustomerSecondPhone').value.trim()};try{const saved=await api('/customers',{method:'POST',body:JSON.stringify(payload)});showToast(`Customer saved: ${saved.customerId}`);event.target.reset();await renderRecent();}catch(err){showToast(`Customer save failed: ${err.message}`);}});

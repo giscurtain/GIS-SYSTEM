@@ -21,7 +21,6 @@
       <a class="nav-link active" href="#" data-page="Dashboard"><span class="nav-icon">▦</span>Dashboard</a>
       <a class="nav-link" href="#" data-page="New Quotation"><span class="nav-icon">＋</span>New Quotation</a>
       <a class="nav-link" href="#" data-page="Invoices"><span class="nav-icon">▧</span>Invoices</a>
-      <a class="nav-link" href="#" data-page="Add Customers"><span class="nav-icon">＋</span>Add Customers</a>
     </nav>
     <div class="sidebar-bottom">
       <div class="sidebar-help"><span class="help-symbol">✦</span><div><strong>GIS Curtain Décor</strong><small>Bringing interiors to life</small></div></div>
@@ -124,8 +123,8 @@
         <form id="quotationForm" class="content-card quotation-form" autocomplete="off">
           <div class="form-section-title"><span>01</span><div><h2>Customer Details</h2><p>Enter the customer's information.</p></div></div>
           <div class="form-grid">
-            <label>Customer Name <input id="qCustomerName" placeholder="Enter customer name"></label>
-            <label>Contact Number <input id="qPhone" type="tel" placeholder="07X XXX XXXX"></label>
+            <label>Customer Name <input id="qCustomerName" required placeholder="Enter customer name"></label>
+            <label>Contact Number <input id="qPhone" required type="tel" placeholder="07X XXX XXXX"></label>
             <label class="check-field"><input type="checkbox" id="qAddPhone"> Add another contact number</label>
             <label id="qSecondPhoneWrap" class="hidden">Additional Contact Number <input id="qSecondPhone" type="tel"></label>
             <label>Customer System ID <input id="qCustomerId" readonly placeholder="Auto generated when saved"></label>
@@ -135,14 +134,11 @@
           <div class="items-table-wrap"><table class="items-table"><thead><tr><th>DESCRIPTION</th><th>QTY</th><th>RATE (LKR)</th><th>AMOUNT (LKR)</th><th></th></tr></thead><tbody id="quotationItems"></tbody></table></div>
           <button class="outline-button add-item-button" id="addQuotationItem" type="button">＋ Add Item</button>
           <div class="totals-panel">
-            <div><span>Total</span><strong id="qSubtotal">Rs. 0.00</strong></div>
-            <label><span>Installation Charges (LKR)</span><input id="qInstallation" type="number" min="0" step="0.01" value="0"></label>
-            <label><span>Transport Charges (LKR)</span><input id="qTransport" type="number" min="0" step="0.01" value="0"></label>
-            <div class="grand-total"><span>Grand Total</span><strong id="qGrandTotal">Rs. 0.00</strong></div>
+            <div><span>Subtotal</span><strong id="qSubtotal">Rs. 0.00</strong></div>
             <label><span>Discount (LKR)</span><input id="qDiscount" type="number" min="0" step="0.01" value="0"></label>
-            <div class="grand-total"><span>Net Total</span><strong id="qFinalTotal">Rs. 0.00</strong></div>
+            <div class="grand-total"><span>Final Total</span><strong id="qFinalTotal">Rs. 0.00</strong></div>
             <label><span>Advance Payment (LKR)</span><input id="qAdvance" type="number" min="0" step="0.01" value="0"></label>
-            <div><span>Balance to be Paid</span><strong id="qBalance">Rs. 0.00</strong></div>
+            <div><span>Balance Amount</span><strong id="qBalance">Rs. 0.00</strong></div>
           </div>
           <div class="form-divider"></div>
           <div class="form-section-title"><span>03</span><div><h2>Additional Information</h2><p>Optional notes and quotation conditions.</p></div></div>
@@ -166,8 +162,8 @@
         <form id="invoiceForm" class="content-card quotation-form" autocomplete="off">
           <div class="form-section-title"><span>01</span><div><h2>Customer Details</h2><p>Enter the customer's information.</p></div></div>
           <div class="form-grid">
-            <label>Customer Name <input id="iCustomerName" placeholder="Enter customer name"></label>
-            <label>Contact Number <input id="iPhone" type="tel" placeholder="07X XXX XXXX"></label>
+            <label>Customer Name <input id="iCustomerName" required placeholder="Enter customer name"></label>
+            <label>Contact Number <input id="iPhone" required type="tel" placeholder="07X XXX XXXX"></label>
             <label class="check-field"><input type="checkbox" id="iAddPhone"> Add another contact number</label>
             <label id="iSecondPhoneWrap" class="hidden">Additional Contact Number <input id="iSecondPhone" type="tel"></label>
             <label>Customer System ID <input id="iCustomerId" readonly placeholder="Auto generated when saved"></label>
@@ -177,14 +173,11 @@
           <div class="items-table-wrap"><table class="items-table"><thead><tr><th>DESCRIPTION</th><th>QTY</th><th>RATE (LKR)</th><th>AMOUNT (LKR)</th><th></th></tr></thead><tbody id="invoiceItems"></tbody></table></div>
           <button class="outline-button add-item-button" id="addInvoiceItem" type="button">＋ Add Item</button>
           <div class="totals-panel">
-            <div><span>Total</span><strong id="iSubtotal">Rs. 0.00</strong></div>
-            <label><span>Installation Charges (LKR)</span><input id="iInstallation" type="number" min="0" step="0.01" value="0"></label>
-            <label><span>Transport Charges (LKR)</span><input id="iTransport" type="number" min="0" step="0.01" value="0"></label>
-            <div class="grand-total"><span>Grand Total</span><strong id="iGrandTotal">Rs. 0.00</strong></div>
+            <div><span>Subtotal</span><strong id="iSubtotal">Rs. 0.00</strong></div>
             <label><span>Discount (LKR)</span><input id="iDiscount" type="number" min="0" step="0.01" value="0"></label>
-            <div class="grand-total"><span>Net Total</span><strong id="iFinalTotal">Rs. 0.00</strong></div>
+            <div class="grand-total"><span>Final Total</span><strong id="iFinalTotal">Rs. 0.00</strong></div>
             <label><span>Advance Payment (LKR)</span><input id="iAdvance" type="number" min="0" step="0.01" value="0"></label>
-            <div><span>Balance to be Paid</span><strong id="iBalance">Rs. 0.00</strong></div>
+            <div><span>Balance Amount</span><strong id="iBalance">Rs. 0.00</strong></div>
           </div>
           <div class="form-divider"></div>
           <div class="form-section-title"><span>03</span><div><h2>Additional Information</h2><p>Optional notes and quotation conditions.</p></div></div>
@@ -200,14 +193,6 @@
         </form>
       </section>
 
-
-      <section id="customerFormPage" class="page-view hidden">
-        <div class="welcome-row"><div><p class="eyebrow">CUSTOMER MANAGEMENT</p><h1>Add Customers</h1><p class="welcome-subtitle">Register customer details separately.</p></div></div>
-        <form id="customerForm" class="content-card quotation-form" autocomplete="off">
-          <div class="form-grid"><label>Customer Name <input id="newCustomerName" required></label><label>Contact Number <input id="newCustomerPhone" required type="tel"></label><label>Additional Contact Number <input id="newCustomerSecondPhone" type="tel"></label></div>
-          <div class="quotation-form-actions"><button type="submit" class="gold-button">Save Customer</button></div>
-        </form>
-      </section>
       <footer class="business-footer">
         <div class="footer-brand"><strong>GIS CURTAIN DÉCOR</strong><span>BRINGING INTERIORS TO LIFE, YOUR THOUGHTS OUR DESIGN</span></div>
         <div class="footer-details"><span>#627/C, Panagoda, Homagama</span><span>Branch: Balagolla, Kandy</span><span>Hotline: 0703 633319</span><span>Mobile: 0762 609695</span><span>giscurtains@gmail.com</span></div>

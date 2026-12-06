@@ -5,7 +5,6 @@ CREATE TABLE IF NOT EXISTS customers (
   name TEXT NOT NULL,
   phone TEXT NOT NULL,
   second_phone TEXT,
-  is_system INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone);
@@ -25,10 +24,7 @@ CREATE TABLE IF NOT EXISTS quotations (
   status TEXT NOT NULL DEFAULT 'Draft',
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   display_ref TEXT UNIQUE,
-  historical_ref TEXT,
-  installation_charges REAL NOT NULL DEFAULT 0,
-  transport_charges REAL NOT NULL DEFAULT 0,
-  grand_total REAL NOT NULL DEFAULT 0
+  historical_ref TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_quotations_customer ON quotations(customer_id);
 
@@ -54,10 +50,7 @@ CREATE TABLE IF NOT EXISTS invoices (
   status TEXT NOT NULL DEFAULT 'Issued',
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   display_ref TEXT UNIQUE,
-  historical_ref TEXT,
-  installation_charges REAL NOT NULL DEFAULT 0,
-  transport_charges REAL NOT NULL DEFAULT 0,
-  grand_total REAL NOT NULL DEFAULT 0
+  historical_ref TEXT
 );
 CREATE TABLE IF NOT EXISTS invoice_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -84,10 +77,7 @@ CREATE TABLE IF NOT EXISTS manual_invoices (
   status TEXT NOT NULL DEFAULT 'Issued',
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   display_ref TEXT UNIQUE,
-  historical_ref TEXT,
-  installation_charges REAL NOT NULL DEFAULT 0,
-  transport_charges REAL NOT NULL DEFAULT 0,
-  grand_total REAL NOT NULL DEFAULT 0
+  historical_ref TEXT
 );
 CREATE TABLE IF NOT EXISTS manual_invoice_items (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
