@@ -256,7 +256,7 @@ async function buildDocumentHtml(type, record, items){
   const dateRaw=isQuotation?(record.quotation_date||''):(record.invoice_date||'');
   const dateParts=String(dateRaw).includes('-')?String(dateRaw).split('-'):[];
   const displayDate=dateParts.length===3?`${dateParts[2]}/${dateParts[1]}/${dateParts[0]}`:dateRaw;
-  const logoUrl=new URL('assets/gis-curtain-icon.png',window.location.href).href;
+  const logoUrl=new URL('assets/gis-curtain-icon%20(1).png',window.location.href).href;
   const pdfNumber=value=>Number(value||0).toLocaleString('en-LK',{minimumFractionDigits:2,maximumFractionDigits:2});
   const rows=(items||[]).map((item,index)=>`<tr><td class="center">${String(index+1).padStart(2,'0')}.</td><td>${escapeHtml(item.description||'')}</td><td class="center">${escapeHtml(item.qty??'')}</td><td class="num">${pdfNumber(item.rate)}</td><td class="num">${pdfNumber(item.amount)}</td></tr>`).join('')||'<tr><td colspan="5" class="center">No items</td></tr>';
   const subtotal=Number(record.subtotal)||0;
