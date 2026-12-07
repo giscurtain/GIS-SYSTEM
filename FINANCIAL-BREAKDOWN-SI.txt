@@ -1,0 +1,15 @@
+Invoice සහ Quotation Form - Amount Fields
+
+Fields in order:
+1. Total - automatically calculated from item amounts.
+2. Installation Charges - manually entered.
+3. Transport Charges - manually entered.
+4. Grand Total - automatically calculated: Total + Installation Charges + Transport Charges.
+5. Discount - manually entered.
+6. Net Total - automatically calculated: Grand Total - Discount (minimum Rs. 0.00).
+7. Advance Paid - manually entered.
+8. Balance to be Paid - automatically calculated: Net Total - Advance Paid (minimum Rs. 0.00).
+
+Bold rows are calculated automatically. Non-bold rows are editable manual-entry fields.
+The same breakdown is saved for Invoice and Quotation and appears in their PDF previews.
+Existing database records are preserved. The Worker adds the two new charge columns with a default value of 0 when it first receives an authenticated request.

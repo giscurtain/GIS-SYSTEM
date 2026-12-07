@@ -87,3 +87,13 @@
 #recentQuotationRows tr[data-result-id]{cursor:pointer}
 #recentQuotationRows tr[data-result-id]:hover{background:#fbf6eb}
 #recentQuotationRows tr[data-result-id] .quotation-open-link{cursor:pointer;pointer-events:auto}
+
+/* Invoice / quotation financial breakdown: bold rows are calculated automatically. */
+.breakdown-panel{gap:10px}
+.breakdown-panel>div,.breakdown-panel>label{min-height:30px;padding:2px 0}
+.breakdown-panel>label{font-weight:500;color:#777268}
+.breakdown-panel>label span{font-weight:500}
+.breakdown-panel>label input{max-width:150px}
+.breakdown-panel .auto-total{font-weight:800;color:#39372f}
+.breakdown-panel .auto-total strong{font-weight:800}
+.breakdown-panel .balance-total{padding-top:9px;border-top:1px solid #e8e1d3}

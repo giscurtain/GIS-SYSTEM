@@ -402,7 +402,7 @@ document.querySelectorAll(".header-search-form").forEach(form => {
 function openInvoiceForm(){
   $("iCustomerName").value="";$("iPhone").value="";$("iSecondPhone").value="";
   $("iCustomerId").value="";$("iAddPhone").checked=false;$("iSecondPhoneWrap").classList.add("hidden");
-  $("iDiscount").value="0";$("iAdvance").value="0";$("iNotes").value="";$("iTerms").value="";
+  $("iInstallation").value="0";$("iTransport").value="0";$("iDiscount").value="0";$("iAdvance").value="0";$("iNotes").value="";$("iTerms").value="";
   $("invoiceItems").innerHTML="";addInvoiceItem();calculateInvoice();setPage("Create Invoice");
 }
 function addInvoiceItem(){
@@ -425,16 +425,16 @@ function readInvoiceRows(){
 }
 function calculateInvoice(){
   const rows=readInvoiceRows(),subtotal=rows.reduce((s,x)=>s+x.amount,0);
-  const discount=Math.max(0,Number($("iDiscount").value)||0),total=Math.max(0,subtotal-discount);
-  const advance=Math.max(0,Number($("iAdvance").value)||0);
-  $("iSubtotal").textContent=money(subtotal);$("iFinalTotal").textContent=money(total);
-  $("iBalance").textContent=money(Math.max(0,total-advance));
+  const installation=Math.max(0,Number($("iInstallation").value)||0),transport=Math.max(0,Number($("iTransport").value)||0);
+  const grandTotal=subtotal+installation+transport,discount=Math.max(0,Number($("iDiscount").value)||0);
+  const netTotal=Math.max(0,grandTotal-discount),advance=Math.max(0,Number($("iAdvance").value)||0);
+  $("iSubtotal").textContent=money(subtotal);$("iGrandTotal").textContent=money(grandTotal);
+  $("iNetTotal").textContent=money(netTotal);$("iBalance").textContent=money(Math.max(0,netTotal-advance));
   [...$("invoiceItems").querySelectorAll("tr")].forEach((tr,i)=>tr.querySelector(".item-amount").textContent=money(rows[i]?.amount||0));
 }
 $("addInvoiceItem").addEventListener("click",addInvoiceItem);
 $("iAddPhone").addEventListener("change",e=>$("iSecondPhoneWrap").classList.toggle("hidden",!e.target.checked));
-$("iDiscount").addEventListener("input",calculateInvoice);
-$("iAdvance").addEventListener("input",calculateInvoice);
+["iInstallation","iTransport","iDiscount","iAdvance"].forEach(id=>$(id).addEventListener("input",calculateInvoice));
 $("cancelInvoice").addEventListener("click",()=>setPage("Invoices"));
 $("backToInvoices").addEventListener("click",()=>setPage("Invoices"));
 $("invoiceForm").addEventListener("submit",async event=>{
@@ -443,9 +443,10 @@ $("invoiceForm").addEventListener("submit",async event=>{
   const rows=readInvoiceRows().filter(x=>x.description.trim()&&x.qty>0);
   if(!name||!phone){showToast("Please enter customer name and contact number.");return;}
   if(!rows.length){showToast("Please add at least one valid invoice item.");return;}
-  const subtotal=rows.reduce((s,x)=>s+x.amount,0),discount=Math.max(0,Number($("iDiscount").value)||0);
-  const total=Math.max(0,subtotal-discount),advance=Math.max(0,Number($("iAdvance").value)||0);
-  const payload={customer:{name,phone,secondPhone:$("iSecondPhone").value.trim()},items:rows,subtotal,discount,total,advance,balance:Math.max(0,total-advance),notes:$("iNotes").value,terms:$("iTerms").value};
+  const subtotal=rows.reduce((s,x)=>s+x.amount,0),installationCharges=Math.max(0,Number($("iInstallation").value)||0),transportCharges=Math.max(0,Number($("iTransport").value)||0);
+  const grandTotal=subtotal+installationCharges+transportCharges,discount=Math.max(0,Number($("iDiscount").value)||0);
+  const total=Math.max(0,grandTotal-discount),advance=Math.max(0,Number($("iAdvance").value)||0);
+  const payload={customer:{name,phone,secondPhone:$("iSecondPhone").value.trim()},items:rows,subtotal,installationCharges,transportCharges,grandTotal,discount,total,advance,balance:Math.max(0,total-advance),notes:$("iNotes").value,terms:$("iTerms").value};
   const submit=event.submitter;if(submit){submit.disabled=true;submit.dataset.originalText=submit.textContent;submit.textContent="Saving...";}
   try{
     const saved=await api("/invoices",{method:"POST",body:JSON.stringify(payload)});
@@ -460,7 +461,7 @@ $("invoiceForm").addEventListener("submit",async event=>{
 function openQuotationForm(){
   $("qCustomerName").value="";$("qPhone").value="";$("qSecondPhone").value="";
   $("qCustomerId").value="";$("qAddPhone").checked=false;$("qSecondPhoneWrap").classList.add("hidden");
-  $("qDiscount").value="0";$("qAdvance").value="0";$("qNotes").value="";$("qTerms").value="";
+  $("qInstallation").value="0";$("qTransport").value="0";$("qDiscount").value="0";$("qAdvance").value="0";$("qNotes").value="";$("qTerms").value="";
   $("quotationItems").innerHTML="";calculateQuotation();
   setPage("Create Quotation");
 }
@@ -483,18 +484,17 @@ function readQuotationRows(){
   });
 }
 function calculateQuotation(){
-  const subtotal=readQuotationRows().reduce((s,x)=>s+x.amount,0);
-  const discount=Math.max(0,Number($("qDiscount").value)||0);
-  const total=Math.max(0,subtotal-discount);
-  const advance=Math.max(0,Number($("qAdvance").value)||0);
-  $("qSubtotal").textContent=money(subtotal);$("qFinalTotal").textContent=money(total);
-  $("qBalance").textContent=money(Math.max(0,total-advance));
-  [...$("quotationItems").querySelectorAll("tr")].forEach((tr,i)=>{const r=readQuotationRows()[i];tr.querySelector(".item-amount").textContent=money(r.amount);});
+  const rows=readQuotationRows(),subtotal=rows.reduce((s,x)=>s+x.amount,0);
+  const installation=Math.max(0,Number($("qInstallation").value)||0),transport=Math.max(0,Number($("qTransport").value)||0);
+  const grandTotal=subtotal+installation+transport,discount=Math.max(0,Number($("qDiscount").value)||0);
+  const netTotal=Math.max(0,grandTotal-discount),advance=Math.max(0,Number($("qAdvance").value)||0);
+  $("qSubtotal").textContent=money(subtotal);$("qGrandTotal").textContent=money(grandTotal);
+  $("qNetTotal").textContent=money(netTotal);$("qBalance").textContent=money(Math.max(0,netTotal-advance));
+  [...$("quotationItems").querySelectorAll("tr")].forEach((tr,i)=>{const r=rows[i];tr.querySelector(".item-amount").textContent=money(r?.amount||0);});
 }
 $("addQuotationItem").addEventListener("click",addQuotationItem);
 $("qAddPhone").addEventListener("change",e=>$("qSecondPhoneWrap").classList.toggle("hidden",!e.target.checked));
-$("qDiscount").addEventListener("input",calculateQuotation);
-$("qAdvance").addEventListener("input",calculateQuotation);
+["qInstallation","qTransport","qDiscount","qAdvance"].forEach(id=>$(id).addEventListener("input",calculateQuotation));
 $("backToQuotations").addEventListener("click",()=>setPage("New Quotation"));
 $("cancelQuotation").addEventListener("click",()=>setPage("New Quotation"));
 document.addEventListener('click',async event=>{
@@ -532,9 +532,10 @@ $("quotationForm").addEventListener("submit",async event=>{
   const rows=readQuotationRows().filter(x=>x.description.trim()&&x.qty>0);
   if(!name||!phone){showToast("Please enter customer name and contact number.");return;}
   if(!rows.length){showToast("Please add at least one valid quotation item.");return;}
-  const subtotal=rows.reduce((sum,x)=>sum+x.amount,0),discount=Math.max(0,Number($("qDiscount").value)||0);
-  const total=Math.max(0,subtotal-discount),advance=Math.max(0,Number($("qAdvance").value)||0);
-  const payload={customer:{name,phone,secondPhone:$("qSecondPhone").value.trim()},items:rows,subtotal,discount,total,advance,balance:Math.max(0,total-advance),notes:$("qNotes").value,terms:$("qTerms").value};
+  const subtotal=rows.reduce((sum,x)=>sum+x.amount,0),installationCharges=Math.max(0,Number($("qInstallation").value)||0),transportCharges=Math.max(0,Number($("qTransport").value)||0);
+  const grandTotal=subtotal+installationCharges+transportCharges,discount=Math.max(0,Number($("qDiscount").value)||0);
+  const total=Math.max(0,grandTotal-discount),advance=Math.max(0,Number($("qAdvance").value)||0);
+  const payload={customer:{name,phone,secondPhone:$("qSecondPhone").value.trim()},items:rows,subtotal,installationCharges,transportCharges,grandTotal,discount,total,advance,balance:Math.max(0,total-advance),notes:$("qNotes").value,terms:$("qTerms").value};
   const submit=event.submitter; if(submit){submit.disabled=true;submit.dataset.originalText=submit.textContent;submit.textContent="Saving...";}
   try{
     const saved=await api('/quotations',{method:'POST',body:JSON.stringify(payload)});
