@@ -191,25 +191,42 @@ async function downloadQuotationPdf(quotation,items){
   try{
     const html2pdf=await loadHtml2Pdf();
     frame=document.createElement('iframe');
-    frame.style.cssText='position:fixed;left:-10000px;top:0;width:900px;height:1250px;border:0;';
+    frame.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;';
     document.body.appendChild(frame);
     const html=await buildQuotationHtml(quotation,items);
     const printableHtml=html.replace(/<div class="no-print"[\s\S]*?<\/div>\s*<\/main>/,'</main>').replace(/<script>[\s\S]*?<\/script>/g,'');
-    frame.contentDocument.open();frame.contentDocument.write(printableHtml);frame.contentDocument.close();
+    frame.contentDocument.open();
+    frame.contentDocument.write(printableHtml);
+    frame.contentDocument.close();
+
+    // Render the original quotation template at a fixed A4 portrait size.
+    // This prevents html2canvas from capturing a wider screen-sized layout
+    // and splitting/cropping it across PDF pages.
+    const pageStyle=frame.contentDocument.createElement('style');
+    pageStyle.textContent='@media screen { html,body{width:210mm!important;margin:0!important;padding:0!important;background:#fff!important;} .sheet{box-sizing:border-box!important;position:relative!important;width:210mm!important;height:297mm!important;min-height:297mm!important;margin:0!important;padding:5mm 5mm 17mm!important;box-shadow:none!important;} .no-print{display:none!important;} }';
+    frame.contentDocument.head.appendChild(pageStyle);
+
     const images=[...frame.contentDocument.images];
     await Promise.all(images.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;})));
-    await new Promise(resolve=>setTimeout(resolve,250));
+    if(frame.contentDocument.fonts?.ready) await frame.contentDocument.fonts.ready;
+    await new Promise(resolve=>setTimeout(resolve,350));
+
     const ref=String(quotation.display_ref||quotation.id||'quotation').replace(/[^a-z0-9_-]/gi,'_');
     const filename=`GIS-Quotation-${ref}.pdf`;
+    const sheet=frame.contentDocument.querySelector('.sheet');
+    if(!sheet) throw new Error('Quotation template could not be loaded.');
     const pdfBlob=await html2pdf().set({
-      margin:0,filename,image:{type:'jpeg',quality:0.96},
-      html2canvas:{scale:2,useCORS:true,logging:false,windowWidth:900,scrollY:0},
-      pagebreak:{mode:['css','legacy']},
-      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
-    }).from(frame.contentDocument.querySelector('.sheet')).outputPdf('blob');
+      margin:0,
+      image:{type:'jpeg',quality:0.98},
+      html2canvas:{scale:2,useCORS:true,allowTaint:false,logging:false,backgroundColor:'#ffffff',windowWidth:794,windowHeight:1123,scrollX:0,scrollY:0},
+      pagebreak:{mode:['avoid-all','css','legacy']},
+      jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true}
+    }).from(sheet).outputPdf('blob');
+
     frame.remove();frame=null;
     const url=URL.createObjectURL(pdfBlob);
-    const anchor=document.createElement('a');anchor.href=url;anchor.download=filename;
+    const anchor=document.createElement('a');
+    anchor.href=url;anchor.download=filename;
     document.body.appendChild(anchor);anchor.click();anchor.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
     showToast('Quotation PDF downloaded to your PC.');
