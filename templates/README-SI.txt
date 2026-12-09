@@ -9,5 +9,5 @@ GIS CURTAIN DECOR - DYNAMIC INVOICE / QUOTATION TEMPLATES
 
 Design එක වෙනස් කිරීමට අදාල HTML file එක පමණක් edit කළ හැක. {{...}} placeholders ඉවත් කිරීම හෝ ඒවායේ නම් වෙනස් කිරීමෙන් dynamic data පෙන්වීම නවතිනු ඇත.
 
-Logo path: assets/gis-curtain-icon (1).png
+Logo path: assets/gis-curtain-icon.png
 Database / Worker API වෙනස් කිරීමක් මෙම templates වලින් සිදු නොවේ.

@@ -25,7 +25,6 @@ function setPage(page){
   $("simplePage").classList.add("hidden");
   $("quotationFormPage").classList.add("hidden");
   $("invoiceFormPage").classList.add("hidden");
-  $("addCustomersPage").classList.add("hidden");
   $("customerDetail").classList.add("hidden");
   if(page==="Dashboard"){$("dashboardPage").classList.remove("hidden");}
   else if(page==="Create Quotation"){$("quotationFormPage").classList.remove("hidden");}
@@ -33,10 +32,6 @@ function setPage(page){
     $("invoiceFormPage").classList.remove("hidden");
     // Always show the first editable invoice item row, matching the quotation form.
     if($("invoiceItems") && $("invoiceItems").children.length===0) addInvoiceItem();
-  }
-  else if(page==="Add Customers"){
-    $("addCustomersPage").classList.remove("hidden");
-    renderRecentCustomers();
   }
   else if(page==="Search Quotations"||page==="Search Invoice"||page==="Search Customers"){
     $("searchPage").classList.remove("hidden");
@@ -153,18 +148,20 @@ async function openResult(type,id){
         ? `<div class="placeholder-actions"><button class="gold-button" id="openLinkedInvoiceButton" data-invoice-id="${escapeHtml(linkedInvoiceId)}" type="button">Open Existing Invoice</button></div>`
         : `<div class="placeholder-actions"><button class="gold-button" id="convertInvoiceButton" data-quotation-id="${escapeHtml(record.id)}" type="button">Create Invoice from this Quotation</button></div>`)
       : '';
-    const quotationPdfAction=type==='quotation'?`<div class="placeholder-actions"><button class="gold-button" id="downloadQuotationPdfButton" type="button">Save Quotation PDF</button></div>`:'';
-    const invoiceActions=type==='invoice'?`<div class="placeholder-actions"><button class="gold-button" id="printInvoiceButton" type="button">Print / Save Invoice PDF</button><button class="outline-button" id="shareInvoicePdfButton" type="button"><span aria-hidden="true">↗</span> Share PDF</button></div>`:'';
-    host.innerHTML=`<div class="detail-top"><div><p class="eyebrow">${type==='quotation'?'QUOTATION DETAILS':'INVOICE DETAILS'}</p><h2 class="detail-title">${escapeHtml(record.display_ref||record.id)}</h2><div class="detail-meta">Customer: ${escapeHtml(record.customer_name)}<br>Phone: ${escapeHtml(record.phone||'')}<br>Date: ${escapeHtml(record.quotation_date||record.invoice_date||'')}<br>Status: ${escapeHtml(record.status)}${type==='invoice'?`<br>Quotation Ref: ${escapeHtml(record.quotation_ref||record.quotation_id||'—')}`:''}${type==='quotation'&&record.historical_ref?`<br>Previous Reference: ${escapeHtml(record.historical_ref)}`:''}</div></div><strong>${money(record.total)}</strong></div><div class="detail-block"><h3>ITEMS (${items.length})</h3>${items.map(x=>`<div class="mini-record"><strong>${escapeHtml(x.description)}</strong><span>${x.qty} × ${money(x.rate)} = ${money(x.amount)}</span></div>`).join('')||'<p class="detail-meta">No items.</p>'}</div><div class="detail-meta" style="margin-top:12px">Subtotal: ${money(record.subtotal)} · Installation: ${money(record.installation_charges)} · Transport: ${money(record.transport_charges)} · Grand Total: ${money(Number(record.subtotal||0)+Number(record.installation_charges||0)+Number(record.transport_charges||0))} · Discount: ${money(record.discount)} · Net Total: ${money(record.total)} · Advance: ${money(record.advance)} · Balance: ${money(record.balance)}</div>${quotationActions}${quotationPdfAction}${invoiceActions}`;
+    const quotationPdfAction=type==='quotation'?`<div class="placeholder-actions"><button class="gold-button" id="printQuotationButton" type="button">Save Quotation PDF</button><button class="outline-button" id="whatsappQuotationButton" type="button">Share via WhatsApp</button></div>`:'';
+    const invoiceActions=type==='invoice'?`<div class="placeholder-actions"><button class="gold-button" id="printInvoiceButton" type="button">Print / Save Invoice PDF</button><button class="outline-button" id="whatsappInvoiceButton" type="button">Share via WhatsApp</button></div>`:'';
+    host.innerHTML=`<div class="detail-top"><div><p class="eyebrow">${type==='quotation'?'QUOTATION DETAILS':'INVOICE DETAILS'}</p><h2 class="detail-title">${escapeHtml(record.display_ref||record.id)}</h2><div class="detail-meta">Customer: ${escapeHtml(record.customer_name)}<br>Phone: ${escapeHtml(record.phone||'')}<br>Date: ${escapeHtml(record.quotation_date||record.invoice_date||'')}<br>Status: ${escapeHtml(record.status)}${type==='invoice'?`<br>Quotation Ref: ${escapeHtml(record.quotation_ref||record.quotation_id||'—')}`:''}${type==='quotation'&&record.historical_ref?`<br>Previous Reference: ${escapeHtml(record.historical_ref)}`:''}</div></div><strong>${money(record.total)}</strong></div><div class="detail-block"><h3>ITEMS (${items.length})</h3>${items.map(x=>`<div class="mini-record"><strong>${escapeHtml(x.description)}</strong><span>${x.qty} × ${money(x.rate)} = ${money(x.amount)}</span></div>`).join('')||'<p class="detail-meta">No items.</p>'}</div><div class="detail-meta" style="margin-top:12px">Subtotal: ${money(record.subtotal)} · Discount: ${money(record.discount)} · Advance: ${money(record.advance)} · Balance: ${money(record.balance)}</div>${quotationActions}${quotationPdfAction}${invoiceActions}`;
     if(type==='quotation'){
-      const downloadButton=$('downloadQuotationPdfButton');
-      downloadButton.addEventListener('click',()=>downloadQuotationPdf(record,items));
+      const printButton=$('printQuotationButton');
+      printButton.addEventListener('click',()=>printQuotationDocument(record,items));
+      const whatsappButton=$('whatsappQuotationButton');
+      whatsappButton.addEventListener('click',()=>shareDocumentViaWhatsApp('quotation',record,items));
     }
     if(type==='invoice'){
       const printButton=$('printInvoiceButton');
       printButton.addEventListener('click',()=>printInvoiceDocument(record,items));
-      const shareButton=$('shareInvoicePdfButton');
-      shareButton.addEventListener('click',()=>shareDocumentPdf('invoice',record,items));
+      const whatsappButton=$('whatsappInvoiceButton');
+      whatsappButton.addEventListener('click',()=>shareDocumentViaWhatsApp('invoice',record,items));
     }
     host.classList.remove('hidden');host.scrollIntoView({behavior:'smooth',block:'nearest'});
   } catch(err){showToast(err.message);}
@@ -182,70 +179,28 @@ async function loadHtml2Pdf(){
   return window.__gisHtml2PdfLoading;
 }
 
-
-async function downloadQuotationPdf(quotation,items){
-  const button=$('downloadQuotationPdfButton');
-  const originalText=button?.textContent||'Save Quotation PDF';
-  if(button){button.disabled=true;button.textContent='Preparing PDF…';}
-  let frame;
-  try{
-    const html2pdf=await loadHtml2Pdf();
-    frame=document.createElement('iframe');
-    frame.style.cssText='position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0;';
-    document.body.appendChild(frame);
-    const html=await buildQuotationHtml(quotation,items);
-    const printableHtml=html.replace(/<div class="no-print"[\s\S]*?<\/div>\s*<\/main>/,'</main>').replace(/<script>[\s\S]*?<\/script>/g,'');
-    frame.contentDocument.open();
-    frame.contentDocument.write(printableHtml);
-    frame.contentDocument.close();
-
-    // Render the original quotation template at a fixed A4 portrait size.
-    // This prevents html2canvas from capturing a wider screen-sized layout
-    // and splitting/cropping it across PDF pages.
-    const pageStyle=frame.contentDocument.createElement('style');
-    pageStyle.textContent='@media screen { html,body{width:210mm!important;margin:0!important;padding:0!important;background:#fff!important;} .sheet{box-sizing:border-box!important;position:relative!important;width:210mm!important;height:297mm!important;min-height:297mm!important;margin:0!important;padding:5mm 5mm 17mm!important;box-shadow:none!important;} .no-print{display:none!important;} }';
-    frame.contentDocument.head.appendChild(pageStyle);
-
-    const images=[...frame.contentDocument.images];
-    await Promise.all(images.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;})));
-    if(frame.contentDocument.fonts?.ready) await frame.contentDocument.fonts.ready;
-    await new Promise(resolve=>setTimeout(resolve,350));
-
-    const ref=String(quotation.display_ref||quotation.id||'quotation').replace(/[^a-z0-9_-]/gi,'_');
-    const filename=`GIS-Quotation-${ref}.pdf`;
-    const sheet=frame.contentDocument.querySelector('.sheet');
-    if(!sheet) throw new Error('Quotation template could not be loaded.');
-    const pdfBlob=await html2pdf().set({
-      margin:0,
-      image:{type:'jpeg',quality:0.98},
-      html2canvas:{scale:2,useCORS:true,allowTaint:false,logging:false,backgroundColor:'#ffffff',windowWidth:794,windowHeight:1123,scrollX:0,scrollY:0},
-      pagebreak:{mode:['avoid-all','css','legacy']},
-      jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true}
-    }).from(sheet).outputPdf('blob');
-
-    frame.remove();frame=null;
-    const url=URL.createObjectURL(pdfBlob);
-    const anchor=document.createElement('a');
-    anchor.href=url;anchor.download=filename;
-    document.body.appendChild(anchor);anchor.click();anchor.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),60000);
-    showToast('Quotation PDF downloaded to your PC.');
-  }catch(error){showToast(error.message||'Could not download the quotation PDF.');}
-  finally{if(frame)frame.remove();if(button){button.disabled=false;button.textContent=originalText;}}
+function whatsappPhone(quotation){
+  const digits=String(quotation.phone||'').replace(/\D/g,'');
+  if(!digits) return '';
+  if(digits.startsWith('00')) return digits.slice(2);
+  if(digits.startsWith('0')) return '94'+digits.slice(1);
+  if(digits.startsWith('94')) return digits;
+  if(digits.length===9) return '94'+digits;
+  return digits;
 }
 
-async function shareDocumentPdf(type, record, items){
-  const button=$(type==='quotation'?'shareQuotationPdfButton':'shareInvoicePdfButton');
-  const originalText=button?.textContent||'↗ Share PDF';
+async function shareDocumentViaWhatsApp(type, record, items){
+  const button=$(type==='quotation'?'whatsappQuotationButton':'whatsappInvoiceButton');
   if(button){button.disabled=true;button.textContent='Preparing PDF…';}
   let frame;
   try{
     const html2pdf=await loadHtml2Pdf();
     frame=document.createElement('iframe');
-    frame.style.cssText='position:fixed;left:-10000px;top:0;width:900px;height:1250px;border:0;';
+    frame.style.cssText='position:fixed;left:-10000px;top:0;width:1000px;height:1400px;border:0;';
     document.body.appendChild(frame);
-    const html=await buildDocumentHtml(type,record,items);
-    const printableHtml=html.replace(/<div class="no-print"[\s\S]*?<\/div>\s*<\/main>/,'</main>').replace(/<script>[\s\S]*?<\/script>/g,'');
+    const html=await (type==='quotation'?buildQuotationHtml(record,items):buildInvoiceHtml(record,items));
+    const printableHtml=html.replace(/<div class="no-print"[\s\S]*?<\/div>\s*<\/main>/,'</main>')
+      .replace(/<script>[\s\S]*?<\/script>/g,'');
     frame.contentDocument.open();frame.contentDocument.write(printableHtml);frame.contentDocument.close();
     const images=[...frame.contentDocument.images];
     await Promise.all(images.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;})));
@@ -253,34 +208,31 @@ async function shareDocumentPdf(type, record, items){
     const ref=String(record.display_ref||record.id||type).replace(/[^a-z0-9_-]/gi,'_');
     const filename=`GIS-${type==='quotation'?'Quotation':'Invoice'}-${ref}.pdf`;
     const pdfBlob=await html2pdf().set({
-      margin:0,filename,image:{type:'jpeg',quality:0.96},
-      html2canvas:{scale:2,useCORS:true,logging:false,windowWidth:900,scrollY:0},
-      pagebreak:{mode:['css','legacy']},
+      margin:0,filename,
+      image:{type:'jpeg',quality:0.96},html2canvas:{scale:2,useCORS:true,logging:false},
       jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
     }).from(frame.contentDocument.querySelector('.sheet')).outputPdf('blob');
     frame.remove();frame=null;
     const file=new File([pdfBlob],filename,{type:'application/pdf'});
-    const canSharePdf=typeof navigator.share==='function' && typeof navigator.canShare==='function' && navigator.canShare({files:[file]});
-    if(canSharePdf){
-      try{
-        await navigator.share({files:[file],title:`GIS Curtain Décor ${type==='quotation'?'Quotation':'Invoice'}`});
-        showToast('PDF share menu opened. Choose an app to share the PDF.');
-        return;
-      }catch(shareError){
-        if(shareError && shareError.name==='AbortError'){
-          showToast('PDF sharing was cancelled.');
-          return;
-        }
-        console.warn('Native PDF sharing unavailable; downloading PDF instead.',shareError);
-      }
+    const message=`Hello, please find your ${type} from GIS Curtain Décor. Thank you.`;
+    if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:`GIS Curtain Décor ${type==='quotation'?'Quotation':'Invoice'}`,text:message});
+      showToast('Share menu opened. Select WhatsApp and the customer chat.');
+      return;
     }
     const url=URL.createObjectURL(pdfBlob);
-    const anchor=document.createElement('a');anchor.href=url;anchor.download=filename;
-    document.body.appendChild(anchor);anchor.click();anchor.remove();
+    const a=document.createElement('a');a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
-    showToast('PDF downloaded. You can now share it from your device or Downloads folder.');
-  }catch(error){showToast(error.message||`Could not prepare the ${type} PDF.`);}
-  finally{if(frame)frame.remove();if(button){button.disabled=false;button.textContent=originalText;}}
+    const phone=whatsappPhone(record);
+    const waUrl=phone?`https://wa.me/${phone}?text=${encodeURIComponent(message)}`:`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+    window.open(waUrl,'_blank','noopener,noreferrer');
+    showToast('PDF downloaded. Attach it in the WhatsApp chat.');
+  }catch(error){
+    showToast(error.message||`Could not prepare the ${type} PDF.`);
+  }finally{
+    if(frame)frame.remove();
+    if(button){button.disabled=false;button.textContent='Share via WhatsApp';}
+  }
 }
 
 const documentTemplateCache = {};
@@ -304,7 +256,7 @@ async function buildDocumentHtml(type, record, items){
   const dateRaw=isQuotation?(record.quotation_date||''):(record.invoice_date||'');
   const dateParts=String(dateRaw).includes('-')?String(dateRaw).split('-'):[];
   const displayDate=dateParts.length===3?`${dateParts[2]}/${dateParts[1]}/${dateParts[0]}`:dateRaw;
-  const logoUrl=new URL('assets/gis-curtain-icon%20(1).png',window.location.href).href;
+  const logoUrl=new URL('assets/gis-curtain-icon.png',window.location.href).href;
   const pdfNumber=value=>Number(value||0).toLocaleString('en-LK',{minimumFractionDigits:2,maximumFractionDigits:2});
   const rows=(items||[]).map((item,index)=>`<tr><td class="center">${String(index+1).padStart(2,'0')}.</td><td>${escapeHtml(item.description||'')}</td><td class="center">${escapeHtml(item.qty??'')}</td><td class="num">${pdfNumber(item.rate)}</td><td class="num">${pdfNumber(item.amount)}</td></tr>`).join('')||'<tr><td colspan="5" class="center">No items</td></tr>';
   const subtotal=Number(record.subtotal)||0;
@@ -415,7 +367,8 @@ $("fullDate").textContent=now.toLocaleDateString("en-GB",{day:"numeric",month:"l
 renderRecent();
 window.addEventListener("resize",()=>{if(innerWidth>760)closeMobileMenu();});
 
-// Dashboard action buttons route to the active quotation and invoice workflows.
+// The two action buttons on each page route to the relevant next step.
+// Creation forms are placeholders until their full workflows are implemented.
 document.addEventListener("click", event => {
   const createButton = event.target.closest("#createRecordButton");
   const searchButton = event.target.closest("#searchRecordButton");
@@ -445,41 +398,11 @@ document.querySelectorAll(".header-search-form").forEach(form => {
 
 
 
-// Customer registration: customer IDs are generated by the Worker and saved to D1.
-async function renderRecentCustomers(){
-  const host=$("recentCustomersList");if(!host)return;
-  host.innerHTML='<div class="empty-result">Loading customers...</div>';
-  try{
-    const data=await api('/customers');
-    const rows=data.customers||[];
-    host.innerHTML=rows.length?rows.map(c=>`<button class="result-row" type="button" data-customer-id="${escapeHtml(c.id)}"><span class="result-main"><strong class="result-title">${escapeHtml(c.name)}</strong><span class="result-meta">${escapeHtml(c.phone||'')} ${c.second_phone?`· ${escapeHtml(c.second_phone)}`:''}</span></span><span class="result-side"><span class="status approved">${escapeHtml(c.id)}</span><span>→</span></span></button>`).join(''):'<div class="empty-result">No customers registered yet.</div>';
-    host.querySelectorAll('[data-customer-id]').forEach(button=>button.addEventListener('click',()=>{setPage('Search Customers');$('recordSearch').value=button.dataset.customerId;renderSearch();}));
-  }catch(error){host.innerHTML=`<div class="empty-result">${escapeHtml(error.message)}</div>`;}
-}
-$("refreshCustomersButton").addEventListener('click',renderRecentCustomers);
-$("customerForm").addEventListener('reset',()=>{
-  setTimeout(()=>{$("newCustomerId").value='';$("customerSaveResult").classList.add('hidden');},0);
-});
-$("customerForm").addEventListener('submit',async event=>{
-  event.preventDefault();
-  const name=$("newCustomerName").value.trim(),phone=$("newCustomerPhone").value.trim(),secondPhone=$("newCustomerSecondPhone").value.trim();
-  if(!name||!phone){showToast('Please enter customer name and contact number.');return;}
-  const submit=event.submitter;if(submit){submit.disabled=true;submit.dataset.originalText=submit.textContent;submit.textContent='Saving...';}
-  try{
-    const saved=await api('/customers',{method:'POST',body:JSON.stringify({name,phone,secondPhone})});
-    $("newCustomerId").value=saved.customerId;
-    const result=$("customerSaveResult");result.innerHTML=`<strong>Customer saved successfully.</strong><br>Customer ID: ${escapeHtml(saved.customerId)}`;result.classList.remove('hidden');
-    showToast(`Customer ${saved.customerId} saved.`);
-    await renderRecentCustomers();await renderRecent();
-  }catch(error){showToast(error.message||'Could not save customer.');}
-  finally{if(submit){submit.disabled=false;submit.textContent=submit.dataset.originalText||'Save Customer';}}
-});
-
 // Standalone invoice form: same customer/items/totals workflow as a quotation.
 function openInvoiceForm(){
   $("iCustomerName").value="";$("iPhone").value="";$("iSecondPhone").value="";
   $("iCustomerId").value="";$("iAddPhone").checked=false;$("iSecondPhoneWrap").classList.add("hidden");
-  $("iInstallation").value="0";$("iTransport").value="0";$("iDiscount").value="0";$("iAdvance").value="0";$("iNotes").value="";$("iTerms").value="";
+  $("iDiscount").value="0";$("iAdvance").value="0";$("iNotes").value="";$("iTerms").value="";
   $("invoiceItems").innerHTML="";addInvoiceItem();calculateInvoice();setPage("Create Invoice");
 }
 function addInvoiceItem(){
@@ -502,16 +425,16 @@ function readInvoiceRows(){
 }
 function calculateInvoice(){
   const rows=readInvoiceRows(),subtotal=rows.reduce((s,x)=>s+x.amount,0);
-  const installation=Math.max(0,Number($("iInstallation").value)||0),transport=Math.max(0,Number($("iTransport").value)||0);
-  const grandTotal=subtotal+installation+transport,discount=Math.max(0,Number($("iDiscount").value)||0);
-  const netTotal=Math.max(0,grandTotal-discount),advance=Math.max(0,Number($("iAdvance").value)||0);
-  $("iSubtotal").textContent=money(subtotal);$("iGrandTotal").textContent=money(grandTotal);
-  $("iNetTotal").textContent=money(netTotal);$("iBalance").textContent=money(Math.max(0,netTotal-advance));
+  const discount=Math.max(0,Number($("iDiscount").value)||0),total=Math.max(0,subtotal-discount);
+  const advance=Math.max(0,Number($("iAdvance").value)||0);
+  $("iSubtotal").textContent=money(subtotal);$("iFinalTotal").textContent=money(total);
+  $("iBalance").textContent=money(Math.max(0,total-advance));
   [...$("invoiceItems").querySelectorAll("tr")].forEach((tr,i)=>tr.querySelector(".item-amount").textContent=money(rows[i]?.amount||0));
 }
 $("addInvoiceItem").addEventListener("click",addInvoiceItem);
 $("iAddPhone").addEventListener("change",e=>$("iSecondPhoneWrap").classList.toggle("hidden",!e.target.checked));
-["iInstallation","iTransport","iDiscount","iAdvance"].forEach(id=>$(id).addEventListener("input",calculateInvoice));
+$("iDiscount").addEventListener("input",calculateInvoice);
+$("iAdvance").addEventListener("input",calculateInvoice);
 $("cancelInvoice").addEventListener("click",()=>setPage("Invoices"));
 $("backToInvoices").addEventListener("click",()=>setPage("Invoices"));
 $("invoiceForm").addEventListener("submit",async event=>{
@@ -520,10 +443,9 @@ $("invoiceForm").addEventListener("submit",async event=>{
   const rows=readInvoiceRows().filter(x=>x.description.trim()&&x.qty>0);
   if(!name||!phone){showToast("Please enter customer name and contact number.");return;}
   if(!rows.length){showToast("Please add at least one valid invoice item.");return;}
-  const subtotal=rows.reduce((s,x)=>s+x.amount,0),installationCharges=Math.max(0,Number($("iInstallation").value)||0),transportCharges=Math.max(0,Number($("iTransport").value)||0);
-  const grandTotal=subtotal+installationCharges+transportCharges,discount=Math.max(0,Number($("iDiscount").value)||0);
-  const total=Math.max(0,grandTotal-discount),advance=Math.max(0,Number($("iAdvance").value)||0);
-  const payload={customer:{name,phone,secondPhone:$("iSecondPhone").value.trim()},items:rows,subtotal,installationCharges,transportCharges,grandTotal,discount,total,advance,balance:Math.max(0,total-advance),notes:$("iNotes").value,terms:$("iTerms").value};
+  const subtotal=rows.reduce((s,x)=>s+x.amount,0),discount=Math.max(0,Number($("iDiscount").value)||0);
+  const total=Math.max(0,subtotal-discount),advance=Math.max(0,Number($("iAdvance").value)||0);
+  const payload={customer:{name,phone,secondPhone:$("iSecondPhone").value.trim()},items:rows,subtotal,discount,total,advance,balance:Math.max(0,total-advance),notes:$("iNotes").value,terms:$("iTerms").value};
   const submit=event.submitter;if(submit){submit.disabled=true;submit.dataset.originalText=submit.textContent;submit.textContent="Saving...";}
   try{
     const saved=await api("/invoices",{method:"POST",body:JSON.stringify(payload)});
@@ -538,7 +460,7 @@ $("invoiceForm").addEventListener("submit",async event=>{
 function openQuotationForm(){
   $("qCustomerName").value="";$("qPhone").value="";$("qSecondPhone").value="";
   $("qCustomerId").value="";$("qAddPhone").checked=false;$("qSecondPhoneWrap").classList.add("hidden");
-  $("qInstallation").value="0";$("qTransport").value="0";$("qDiscount").value="0";$("qAdvance").value="0";$("qNotes").value="";$("qTerms").value="";
+  $("qDiscount").value="0";$("qAdvance").value="0";$("qNotes").value="";$("qTerms").value="";
   $("quotationItems").innerHTML="";calculateQuotation();
   setPage("Create Quotation");
 }
@@ -561,17 +483,18 @@ function readQuotationRows(){
   });
 }
 function calculateQuotation(){
-  const rows=readQuotationRows(),subtotal=rows.reduce((s,x)=>s+x.amount,0);
-  const installation=Math.max(0,Number($("qInstallation").value)||0),transport=Math.max(0,Number($("qTransport").value)||0);
-  const grandTotal=subtotal+installation+transport,discount=Math.max(0,Number($("qDiscount").value)||0);
-  const netTotal=Math.max(0,grandTotal-discount),advance=Math.max(0,Number($("qAdvance").value)||0);
-  $("qSubtotal").textContent=money(subtotal);$("qGrandTotal").textContent=money(grandTotal);
-  $("qNetTotal").textContent=money(netTotal);$("qBalance").textContent=money(Math.max(0,netTotal-advance));
-  [...$("quotationItems").querySelectorAll("tr")].forEach((tr,i)=>{const r=rows[i];tr.querySelector(".item-amount").textContent=money(r?.amount||0);});
+  const subtotal=readQuotationRows().reduce((s,x)=>s+x.amount,0);
+  const discount=Math.max(0,Number($("qDiscount").value)||0);
+  const total=Math.max(0,subtotal-discount);
+  const advance=Math.max(0,Number($("qAdvance").value)||0);
+  $("qSubtotal").textContent=money(subtotal);$("qFinalTotal").textContent=money(total);
+  $("qBalance").textContent=money(Math.max(0,total-advance));
+  [...$("quotationItems").querySelectorAll("tr")].forEach((tr,i)=>{const r=readQuotationRows()[i];tr.querySelector(".item-amount").textContent=money(r.amount);});
 }
 $("addQuotationItem").addEventListener("click",addQuotationItem);
 $("qAddPhone").addEventListener("change",e=>$("qSecondPhoneWrap").classList.toggle("hidden",!e.target.checked));
-["qInstallation","qTransport","qDiscount","qAdvance"].forEach(id=>$(id).addEventListener("input",calculateQuotation));
+$("qDiscount").addEventListener("input",calculateQuotation);
+$("qAdvance").addEventListener("input",calculateQuotation);
 $("backToQuotations").addEventListener("click",()=>setPage("New Quotation"));
 $("cancelQuotation").addEventListener("click",()=>setPage("New Quotation"));
 document.addEventListener('click',async event=>{
@@ -609,10 +532,9 @@ $("quotationForm").addEventListener("submit",async event=>{
   const rows=readQuotationRows().filter(x=>x.description.trim()&&x.qty>0);
   if(!name||!phone){showToast("Please enter customer name and contact number.");return;}
   if(!rows.length){showToast("Please add at least one valid quotation item.");return;}
-  const subtotal=rows.reduce((sum,x)=>sum+x.amount,0),installationCharges=Math.max(0,Number($("qInstallation").value)||0),transportCharges=Math.max(0,Number($("qTransport").value)||0);
-  const grandTotal=subtotal+installationCharges+transportCharges,discount=Math.max(0,Number($("qDiscount").value)||0);
-  const total=Math.max(0,grandTotal-discount),advance=Math.max(0,Number($("qAdvance").value)||0);
-  const payload={customer:{name,phone,secondPhone:$("qSecondPhone").value.trim()},items:rows,subtotal,installationCharges,transportCharges,grandTotal,discount,total,advance,balance:Math.max(0,total-advance),notes:$("qNotes").value,terms:$("qTerms").value};
+  const subtotal=rows.reduce((sum,x)=>sum+x.amount,0),discount=Math.max(0,Number($("qDiscount").value)||0);
+  const total=Math.max(0,subtotal-discount),advance=Math.max(0,Number($("qAdvance").value)||0);
+  const payload={customer:{name,phone,secondPhone:$("qSecondPhone").value.trim()},items:rows,subtotal,discount,total,advance,balance:Math.max(0,total-advance),notes:$("qNotes").value,terms:$("qTerms").value};
   const submit=event.submitter; if(submit){submit.disabled=true;submit.dataset.originalText=submit.textContent;submit.textContent="Saving...";}
   try{
     const saved=await api('/quotations',{method:'POST',body:JSON.stringify(payload)});

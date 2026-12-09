@@ -64,16 +64,6 @@ async function nextInvoiceReference(DB,date){
   return `GISIV${dateCode(date)}/${row.last_sequence}`;
 }
 
-
-async function ensureFinancialBreakdownSchema(DB){
-  for(const table of ["quotations","invoices","manual_invoices"]){
-    const cols=await DB.prepare(`PRAGMA table_info(${table})`).all();
-    const names=new Set((cols.results||[]).map(c=>c.name));
-    if(!names.has("installation_charges")) await DB.prepare(`ALTER TABLE ${table} ADD COLUMN installation_charges REAL NOT NULL DEFAULT 0`).run();
-    if(!names.has("transport_charges")) await DB.prepare(`ALTER TABLE ${table} ADD COLUMN transport_charges REAL NOT NULL DEFAULT 0`).run();
-  }
-}
-
 async function nextQuotationReference(DB,date){
  const row=await DB.prepare("INSERT INTO quotation_sequences(quotation_date,last_sequence) VALUES(?,1) ON CONFLICT(quotation_date) DO UPDATE SET last_sequence=last_sequence+1 RETURNING last_sequence").bind(date).first();
  return `GISCQ${dateCode(date)}/${row.last_sequence}`;
@@ -193,7 +183,6 @@ export default {
         description TEXT NOT NULL, qty REAL NOT NULL, rate REAL NOT NULL, amount REAL NOT NULL
       )`).run();
       await ensureInvoiceReferenceSchema(env.DB);
-      await ensureFinancialBreakdownSchema(env.DB);
       if (request.method === "GET" && path === "/dashboard") {
         const [counts, recent, customers, invoices, monthly] = await Promise.all([
           env.DB.prepare(`SELECT (SELECT COUNT(*) FROM customers) customerCount,(SELECT COUNT(*) FROM quotations) quotationCount,((SELECT COUNT(*) FROM invoices)+(SELECT COUNT(*) FROM manual_invoices)) invoiceCount,(SELECT COUNT(*) FROM quotations WHERE status='Draft') pendingCount`).first(),
@@ -238,35 +227,18 @@ export default {
         }
         return json({invoice,items:items.results||[]});
       }
-      if (request.method === "GET" && path === "/customers") {
-        const rows=await env.DB.prepare(`SELECT id,name,phone,second_phone,created_at FROM customers ORDER BY created_at DESC LIMIT 100`).all();
-        return json({customers:rows.results||[]});
-      }
-      if (request.method === "POST" && path === "/customers") {
-        const body=await request.json();
-        const name=String(body.name||"").trim(),phone=String(body.phone||"").trim(),secondPhone=String(body.secondPhone||"").trim();
-        if(!name||!phone)return json({error:"Customer name and contact number are required."},400);
-        const existing=await env.DB.prepare(`SELECT id,name,phone FROM customers WHERE phone=? LIMIT 1`).bind(phone).first();
-        if(existing)return json({error:`This contact number is already registered (${existing.id}).`,customerId:existing.id},409);
-        const customerId=makeId("GISCUS");
-        await env.DB.prepare(`INSERT INTO customers(id,name,phone,second_phone) VALUES(?,?,?,?)`).bind(customerId,name,phone,secondPhone||null).run();
-        return json({ok:true,customerId},201);
-      }
       if (request.method === "GET" && path.startsWith("/customers/")) {
         const id=decodeURIComponent(path.split("/")[2]);
         const customer=await env.DB.prepare(`SELECT * FROM customers WHERE id=?`).bind(id).first();
         if(!customer)return json({error:"Customer not found"},404);
-        const [qs,is]=await Promise.all([
-          env.DB.prepare(`SELECT id,display_ref,total,status FROM quotations WHERE customer_id=? ORDER BY created_at DESC`).bind(id).all(),
-          env.DB.prepare(`SELECT id,display_ref,total,status,created_at FROM invoices WHERE customer_id=? UNION ALL SELECT id,display_ref,total,status,created_at FROM manual_invoices WHERE customer_id=? ORDER BY created_at DESC`).bind(id,id).all()
-        ]);
+        const [qs,is]=await Promise.all([env.DB.prepare(`SELECT id,total,status FROM quotations WHERE customer_id=? ORDER BY created_at DESC`).bind(id).all(),env.DB.prepare(`SELECT id,total FROM invoices WHERE customer_id=? ORDER BY created_at DESC`).bind(id).all()]);
         return json({customer,quotations:qs.results||[],invoices:is.results||[]});
       }
       if (request.method === "POST" && path === "/quotations") {
         const body=await request.json(), c=body.customer||{}, items=Array.isArray(body.items)?body.items:[];
         if(!c.name?.trim()||!c.phone?.trim()||!items.length)return json({error:"Customer name, phone and at least one item are required."},400);
         if(items.some(x=>!String(x.description||'').trim()||!(Number(x.qty)>0)||Number(x.rate)<0))return json({error:"Invalid quotation item."},400);
-        const subtotal=items.reduce((s,x)=>s+Number(x.qty)*Number(x.rate),0),installationCharges=Math.max(0,Number(body.installationCharges)||0),transportCharges=Math.max(0,Number(body.transportCharges)||0),grandTotal=subtotal+installationCharges+transportCharges,discount=Math.max(0,Number(body.discount)||0),total=Math.max(0,grandTotal-discount),advance=Math.max(0,Number(body.advance)||0);
+        const subtotal=items.reduce((s,x)=>s+Number(x.qty)*Number(x.rate),0),discount=Math.max(0,Number(body.discount)||0),total=Math.max(0,subtotal-discount),advance=Math.max(0,Number(body.advance)||0);
         const existing=await env.DB.prepare(`SELECT id FROM customers WHERE phone=? ORDER BY created_at LIMIT 1`).bind(c.phone.trim()).first();
         const customerId=existing?.id||makeId("GISCUS");
         const quotationId=makeId("GISCQID");
@@ -275,7 +247,7 @@ export default {
         const statements=[];
         if(!existing) statements.push(env.DB.prepare(`INSERT INTO customers(id,name,phone,second_phone) VALUES(?,?,?,?)`).bind(customerId,c.name.trim(),c.phone.trim(),c.secondPhone||null));
         else statements.push(env.DB.prepare(`UPDATE customers SET name=?,second_phone=? WHERE id=?`).bind(c.name.trim(),c.secondPhone||null,customerId));
-        statements.push(env.DB.prepare(`INSERT INTO quotations(id,customer_id,quotation_date,subtotal,installation_charges,transport_charges,discount,total,advance,balance,notes,terms,status,display_ref,historical_ref) VALUES(?,?,?,?,?,?,?,?,?,?,?,?, 'Draft',?,NULL)`).bind(quotationId,customerId,quotationDate,subtotal,installationCharges,transportCharges,discount,total,advance,Math.max(0,total-advance),body.notes||"",body.terms||"",quotationRef));
+        statements.push(env.DB.prepare(`INSERT INTO quotations(id,customer_id,quotation_date,subtotal,discount,total,advance,balance,notes,terms,status,display_ref,historical_ref) VALUES(?,?,?,?,?,?,?,?,?,?, 'Draft',?,NULL)`).bind(quotationId,customerId,quotationDate,subtotal,discount,total,advance,Math.max(0,total-advance),body.notes||"",body.terms||"",quotationRef));
         for(const item of items) statements.push(env.DB.prepare(`INSERT INTO quotation_items(quotation_id,description,qty,rate,amount) VALUES(?,?,?,?,?)`).bind(quotationId,String(item.description).trim(),Number(item.qty),Number(item.rate),Number(item.qty)*Number(item.rate)));
         await env.DB.batch(statements);
         return json({ok:true,customerId,quotationId,quotationRef,status:"Draft"},201);
@@ -284,13 +256,13 @@ export default {
         const body=await request.json(),c=body.customer||{},items=Array.isArray(body.items)?body.items:[];
         if(!c.name?.trim()||!c.phone?.trim()||!items.length)return json({error:"Customer name, phone and at least one item are required."},400);
         if(items.some(x=>!String(x.description||"").trim()||!(Number(x.qty)>0)||Number(x.rate)<0))return json({error:"Invalid invoice item."},400);
-        const subtotal=items.reduce((s,x)=>s+Number(x.qty)*Number(x.rate),0),installationCharges=Math.max(0,Number(body.installationCharges)||0),transportCharges=Math.max(0,Number(body.transportCharges)||0),grandTotal=subtotal+installationCharges+transportCharges,discount=Math.max(0,Number(body.discount)||0),total=Math.max(0,grandTotal-discount),advance=Math.max(0,Number(body.advance)||0);
+        const subtotal=items.reduce((s,x)=>s+Number(x.qty)*Number(x.rate),0),discount=Math.max(0,Number(body.discount)||0),total=Math.max(0,subtotal-discount),advance=Math.max(0,Number(body.advance)||0);
         const existing=await env.DB.prepare(`SELECT id FROM customers WHERE phone=? ORDER BY created_at LIMIT 1`).bind(c.phone.trim()).first();
         const customerId=existing?.id||makeId("GISCUS"),invoiceId=makeId("GISINVID"),invoiceDate=today(),invoiceRef=await nextInvoiceReference(env.DB,invoiceDate);
         const statements=[];
         if(!existing)statements.push(env.DB.prepare(`INSERT INTO customers(id,name,phone,second_phone) VALUES(?,?,?,?)`).bind(customerId,c.name.trim(),c.phone.trim(),c.secondPhone||null));
         else statements.push(env.DB.prepare(`UPDATE customers SET name=?,second_phone=? WHERE id=?`).bind(c.name.trim(),c.secondPhone||null,customerId));
-        statements.push(env.DB.prepare(`INSERT INTO manual_invoices(id,customer_id,invoice_date,subtotal,installation_charges,transport_charges,discount,total,advance,balance,notes,terms,status,display_ref,historical_ref) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'Issued',?,NULL)`).bind(invoiceId,customerId,invoiceDate,subtotal,installationCharges,transportCharges,discount,total,advance,Math.max(0,total-advance),body.notes||"",body.terms||"",invoiceRef));
+        statements.push(env.DB.prepare(`INSERT INTO manual_invoices(id,customer_id,invoice_date,subtotal,discount,total,advance,balance,notes,terms,status,display_ref,historical_ref) VALUES(?,?,?,?,?,?,?,?,?,?,'Issued',?,NULL)`).bind(invoiceId,customerId,invoiceDate,subtotal,discount,total,advance,Math.max(0,total-advance),body.notes||"",body.terms||"",invoiceRef));
         for(const item of items)statements.push(env.DB.prepare(`INSERT INTO manual_invoice_items(invoice_id,description,qty,rate,amount) VALUES(?,?,?,?,?)`).bind(invoiceId,String(item.description).trim(),Number(item.qty),Number(item.rate),Number(item.qty)*Number(item.rate)));
         await env.DB.batch(statements);
         return json({ok:true,customerId,invoiceId,invoiceRef,status:"Issued"},201);
@@ -303,7 +275,7 @@ export default {
         if(existing)return json({error:"An invoice already exists for this quotation.",invoiceId:existing.id},409);
         const invoiceId=makeId("GISINVID"),invoiceDate=today(),invoiceRef=await nextInvoiceReference(env.DB,invoiceDate);
         const items=await env.DB.prepare(`SELECT description,qty,rate,amount FROM quotation_items WHERE quotation_id=?`).bind(quotationId).all();
-        const statements=[env.DB.prepare(`INSERT INTO invoices(id,quotation_id,customer_id,invoice_date,subtotal,installation_charges,transport_charges,discount,total,advance,balance,status,display_ref,historical_ref) VALUES(?,?,?,?,?,?,?,?,?,?,?,'Issued',?,NULL)`).bind(invoiceId,q.id,q.customer_id,invoiceDate,q.subtotal,q.installation_charges||0,q.transport_charges||0,q.discount,q.total,q.advance,q.balance,invoiceRef)];
+        const statements=[env.DB.prepare(`INSERT INTO invoices(id,quotation_id,customer_id,invoice_date,subtotal,discount,total,advance,balance,status,display_ref,historical_ref) VALUES(?,?,?,?,?,?,?,?,?,'Issued',?,NULL)`).bind(invoiceId,q.id,q.customer_id,invoiceDate,q.subtotal,q.discount,q.total,q.advance,q.balance,invoiceRef)];
         for(const item of items.results||[])statements.push(env.DB.prepare(`INSERT INTO invoice_items(invoice_id,description,qty,rate,amount) VALUES(?,?,?,?,?)`).bind(invoiceId,item.description,item.qty,item.rate,item.amount));
         statements.push(env.DB.prepare(`UPDATE quotations SET status='Invoiced' WHERE id=?`).bind(quotationId));
         await env.DB.batch(statements);
