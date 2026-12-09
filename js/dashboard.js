@@ -155,7 +155,7 @@ async function openResult(type,id){
       : '';
     const quotationPdfAction=type==='quotation'?`<div class="placeholder-actions"><button class="gold-button" id="printQuotationButton" type="button">Save Quotation PDF</button><button class="outline-button" id="shareQuotationPdfButton" type="button"><span aria-hidden="true">↗</span> Share PDF</button></div>`:'';
     const invoiceActions=type==='invoice'?`<div class="placeholder-actions"><button class="gold-button" id="printInvoiceButton" type="button">Print / Save Invoice PDF</button><button class="outline-button" id="shareInvoicePdfButton" type="button"><span aria-hidden="true">↗</span> Share PDF</button></div>`:'';
-    host.innerHTML=`<div class="detail-top"><div><p class="eyebrow">${type==='quotation'?'QUOTATION DETAILS':'INVOICE DETAILS'}</p><h2 class="detail-title">${escapeHtml(record.display_ref||record.id)}</h2><div class="detail-meta">Customer: ${escapeHtml(record.customer_name)}<br>Phone: ${escapeHtml(record.phone||'')}<br>Date: ${escapeHtml(record.quotation_date||record.invoice_date||'')}<br>Status: ${escapeHtml(record.status)}${type==='invoice'?`<br>Quotation Ref: ${escapeHtml(record.quotation_ref||record.quotation_id||'—')}`:''}${type==='quotation'&&record.historical_ref?`<br>Previous Reference: ${escapeHtml(record.historical_ref)}`:''}</div></div><strong>${money(record.total)}</strong></div><div class="detail-block"><h3>ITEMS (${items.length})</h3>${items.map(x=>`<div class="mini-record"><strong>${escapeHtml(x.description)}</strong><span>${x.qty} × ${money(x.rate)} = ${money(x.amount)}</span></div>`).join('')||'<p class="detail-meta">No items.</p>'}</div><div class="detail-meta" style="margin-top:12px">Subtotal: ${money(record.subtotal)} · Installation: ${money(record.installation_charges)} · Transport: ${money(record.transport_charges)} · Discount: ${money(record.discount)} · Net Total: ${money(record.total)} · Advance: ${money(record.advance)} · Balance: ${money(record.balance)}</div>${quotationActions}${quotationPdfAction}${invoiceActions}`;
+    host.innerHTML=`<div class="detail-top"><div><p class="eyebrow">${type==='quotation'?'QUOTATION DETAILS':'INVOICE DETAILS'}</p><h2 class="detail-title">${escapeHtml(record.display_ref||record.id)}</h2><div class="detail-meta">Customer: ${escapeHtml(record.customer_name)}<br>Phone: ${escapeHtml(record.phone||'')}<br>Date: ${escapeHtml(record.quotation_date||record.invoice_date||'')}<br>Status: ${escapeHtml(record.status)}${type==='invoice'?`<br>Quotation Ref: ${escapeHtml(record.quotation_ref||record.quotation_id||'—')}`:''}${type==='quotation'&&record.historical_ref?`<br>Previous Reference: ${escapeHtml(record.historical_ref)}`:''}</div></div><strong>${money(record.total)}</strong></div><div class="detail-block"><h3>ITEMS (${items.length})</h3>${items.map(x=>`<div class="mini-record"><strong>${escapeHtml(x.description)}</strong><span>${x.qty} × ${money(x.rate)} = ${money(x.amount)}</span></div>`).join('')||'<p class="detail-meta">No items.</p>'}</div><div class="detail-meta" style="margin-top:12px">Subtotal: ${money(record.subtotal)} · Installation: ${money(record.installation_charges)} · Transport: ${money(record.transport_charges)} · Grand Total: ${money(Number(record.subtotal||0)+Number(record.installation_charges||0)+Number(record.transport_charges||0))} · Discount: ${money(record.discount)} · Net Total: ${money(record.total)} · Advance: ${money(record.advance)} · Balance: ${money(record.balance)}</div>${quotationActions}${quotationPdfAction}${invoiceActions}`;
     if(type==='quotation'){
       const printButton=$('printQuotationButton');
       printButton.addEventListener('click',()=>printQuotationDocument(record,items));
@@ -192,7 +192,7 @@ async function shareDocumentPdf(type, record, items){
   try{
     const html2pdf=await loadHtml2Pdf();
     frame=document.createElement('iframe');
-    frame.style.cssText='position:fixed;left:-10000px;top:0;width:1000px;height:1400px;border:0;';
+    frame.style.cssText='position:fixed;left:-10000px;top:0;width:900px;height:1250px;border:0;';
     document.body.appendChild(frame);
     const html=await buildDocumentHtml(type,record,items);
     const printableHtml=html.replace(/<div class="no-print"[\s\S]*?<\/div>\s*<\/main>/,'</main>').replace(/<script>[\s\S]*?<\/script>/g,'');
@@ -204,21 +204,31 @@ async function shareDocumentPdf(type, record, items){
     const filename=`GIS-${type==='quotation'?'Quotation':'Invoice'}-${ref}.pdf`;
     const pdfBlob=await html2pdf().set({
       margin:0,filename,image:{type:'jpeg',quality:0.96},
-      html2canvas:{scale:2,useCORS:true,logging:false},
+      html2canvas:{scale:2,useCORS:true,logging:false,windowWidth:900,scrollY:0},
+      pagebreak:{mode:['css','legacy']},
       jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
     }).from(frame.contentDocument.querySelector('.sheet')).outputPdf('blob');
     frame.remove();frame=null;
     const file=new File([pdfBlob],filename,{type:'application/pdf'});
-    if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
-      await navigator.share({files:[file],title:`GIS Curtain Décor ${type==='quotation'?'Quotation':'Invoice'}`});
-      showToast('PDF share menu opened. Choose an app to share the PDF.');
-      return;
+    const canSharePdf=typeof navigator.share==='function' && typeof navigator.canShare==='function' && navigator.canShare({files:[file]});
+    if(canSharePdf){
+      try{
+        await navigator.share({files:[file],title:`GIS Curtain Décor ${type==='quotation'?'Quotation':'Invoice'}`});
+        showToast('PDF share menu opened. Choose an app to share the PDF.');
+        return;
+      }catch(shareError){
+        if(shareError && shareError.name==='AbortError'){
+          showToast('PDF sharing was cancelled.');
+          return;
+        }
+        console.warn('Native PDF sharing unavailable; downloading PDF instead.',shareError);
+      }
     }
     const url=URL.createObjectURL(pdfBlob);
     const anchor=document.createElement('a');anchor.href=url;anchor.download=filename;
     document.body.appendChild(anchor);anchor.click();anchor.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
-    showToast('This browser cannot open a file share menu. The PDF has been downloaded; attach it in your preferred app.');
+    showToast('PDF downloaded. You can now share it from your device or Downloads folder.');
   }catch(error){showToast(error.message||`Could not prepare the ${type} PDF.`);}
   finally{if(frame)frame.remove();if(button){button.disabled=false;button.textContent=originalText;}}
 }
@@ -355,8 +365,7 @@ $("fullDate").textContent=now.toLocaleDateString("en-GB",{day:"numeric",month:"l
 renderRecent();
 window.addEventListener("resize",()=>{if(innerWidth>760)closeMobileMenu();});
 
-// The two action buttons on each page route to the relevant next step.
-// Creation forms are placeholders until their full workflows are implemented.
+// Dashboard action buttons route to the active quotation and invoice workflows.
 document.addEventListener("click", event => {
   const createButton = event.target.closest("#createRecordButton");
   const searchButton = event.target.closest("#searchRecordButton");

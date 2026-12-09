@@ -256,7 +256,10 @@ export default {
         const id=decodeURIComponent(path.split("/")[2]);
         const customer=await env.DB.prepare(`SELECT * FROM customers WHERE id=?`).bind(id).first();
         if(!customer)return json({error:"Customer not found"},404);
-        const [qs,is]=await Promise.all([env.DB.prepare(`SELECT id,total,status FROM quotations WHERE customer_id=? ORDER BY created_at DESC`).bind(id).all(),env.DB.prepare(`SELECT id,total FROM invoices WHERE customer_id=? ORDER BY created_at DESC`).bind(id).all()]);
+        const [qs,is]=await Promise.all([
+          env.DB.prepare(`SELECT id,display_ref,total,status FROM quotations WHERE customer_id=? ORDER BY created_at DESC`).bind(id).all(),
+          env.DB.prepare(`SELECT id,display_ref,total,status,created_at FROM invoices WHERE customer_id=? UNION ALL SELECT id,display_ref,total,status,created_at FROM manual_invoices WHERE customer_id=? ORDER BY created_at DESC`).bind(id,id).all()
+        ]);
         return json({customer,quotations:qs.results||[],invoices:is.results||[]});
       }
       if (request.method === "POST" && path === "/quotations") {
