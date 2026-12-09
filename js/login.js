@@ -13,6 +13,7 @@ loginForm.addEventListener('submit',async event=>{
     const data=await response.json().catch(()=>({error:'Invalid server response.'}));
     if(!response.ok) throw new Error(data.error||'Sign in failed.');
     sessionStorage.setItem('gis_admin_token',data.token);
+    document.cookie = `gis_admin_token=${encodeURIComponent(data.token)}; Path=/; Max-Age=43200; Secure; SameSite=Lax`;
     window.location.replace('dashboard.html');
   } catch(error) { formMessage.textContent=error.message; }
   finally { submit.disabled=false; }

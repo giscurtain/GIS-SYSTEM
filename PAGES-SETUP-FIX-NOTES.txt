@@ -13,3 +13,11 @@ After commit/push, wait for Cloudflare Pages deployment to complete, then open:
   https://gis-system.pages.dev/setup.html
 The clean URL /setup should also resolve to setup.html when Pages clean URLs are enabled.
 Do not reset or modify the D1 database.
+
+
+DASHBOARD DIRECT-URL AUTHENTICATION GUARD
+- Keep functions/_middleware.js at the Pages project root (the underscore is required).
+- The middleware protects /dashboard.html and /dashboard by validating the 12-hour gis_admin_token cookie against the Worker /auth/me endpoint.
+- Login sets both the existing sessionStorage token (for API calls) and the cookie (for Pages request protection).
+- Sign Out clears both.
+- Deploy the Pages frontend including the functions/ directory. Do not upload this Pages functions file to the separate Worker project.
