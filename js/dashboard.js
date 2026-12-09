@@ -153,14 +153,12 @@ async function openResult(type,id){
         ? `<div class="placeholder-actions"><button class="gold-button" id="openLinkedInvoiceButton" data-invoice-id="${escapeHtml(linkedInvoiceId)}" type="button">Open Existing Invoice</button></div>`
         : `<div class="placeholder-actions"><button class="gold-button" id="convertInvoiceButton" data-quotation-id="${escapeHtml(record.id)}" type="button">Create Invoice from this Quotation</button></div>`)
       : '';
-    const quotationPdfAction=type==='quotation'?`<div class="placeholder-actions"><button class="gold-button" id="printQuotationButton" type="button">Save Quotation PDF</button><button class="outline-button" id="shareQuotationPdfButton" type="button"><span aria-hidden="true">↗</span> Share PDF</button></div>`:'';
+    const quotationPdfAction=type==='quotation'?`<div class="placeholder-actions"><button class="gold-button" id="downloadQuotationPdfButton" type="button">Save Quotation PDF</button></div>`:'';
     const invoiceActions=type==='invoice'?`<div class="placeholder-actions"><button class="gold-button" id="printInvoiceButton" type="button">Print / Save Invoice PDF</button><button class="outline-button" id="shareInvoicePdfButton" type="button"><span aria-hidden="true">↗</span> Share PDF</button></div>`:'';
     host.innerHTML=`<div class="detail-top"><div><p class="eyebrow">${type==='quotation'?'QUOTATION DETAILS':'INVOICE DETAILS'}</p><h2 class="detail-title">${escapeHtml(record.display_ref||record.id)}</h2><div class="detail-meta">Customer: ${escapeHtml(record.customer_name)}<br>Phone: ${escapeHtml(record.phone||'')}<br>Date: ${escapeHtml(record.quotation_date||record.invoice_date||'')}<br>Status: ${escapeHtml(record.status)}${type==='invoice'?`<br>Quotation Ref: ${escapeHtml(record.quotation_ref||record.quotation_id||'—')}`:''}${type==='quotation'&&record.historical_ref?`<br>Previous Reference: ${escapeHtml(record.historical_ref)}`:''}</div></div><strong>${money(record.total)}</strong></div><div class="detail-block"><h3>ITEMS (${items.length})</h3>${items.map(x=>`<div class="mini-record"><strong>${escapeHtml(x.description)}</strong><span>${x.qty} × ${money(x.rate)} = ${money(x.amount)}</span></div>`).join('')||'<p class="detail-meta">No items.</p>'}</div><div class="detail-meta" style="margin-top:12px">Subtotal: ${money(record.subtotal)} · Installation: ${money(record.installation_charges)} · Transport: ${money(record.transport_charges)} · Grand Total: ${money(Number(record.subtotal||0)+Number(record.installation_charges||0)+Number(record.transport_charges||0))} · Discount: ${money(record.discount)} · Net Total: ${money(record.total)} · Advance: ${money(record.advance)} · Balance: ${money(record.balance)}</div>${quotationActions}${quotationPdfAction}${invoiceActions}`;
     if(type==='quotation'){
-      const printButton=$('printQuotationButton');
-      printButton.addEventListener('click',()=>printQuotationDocument(record,items));
-      const shareButton=$('shareQuotationPdfButton');
-      shareButton.addEventListener('click',()=>shareDocumentPdf('quotation',record,items));
+      const downloadButton=$('downloadQuotationPdfButton');
+      downloadButton.addEventListener('click',()=>downloadQuotationPdf(record,items));
     }
     if(type==='invoice'){
       const printButton=$('printInvoiceButton');
@@ -182,6 +180,41 @@ async function loadHtml2Pdf(){
     document.head.appendChild(script);
   });
   return window.__gisHtml2PdfLoading;
+}
+
+
+async function downloadQuotationPdf(quotation,items){
+  const button=$('downloadQuotationPdfButton');
+  const originalText=button?.textContent||'Save Quotation PDF';
+  if(button){button.disabled=true;button.textContent='Preparing PDF…';}
+  let frame;
+  try{
+    const html2pdf=await loadHtml2Pdf();
+    frame=document.createElement('iframe');
+    frame.style.cssText='position:fixed;left:-10000px;top:0;width:900px;height:1250px;border:0;';
+    document.body.appendChild(frame);
+    const html=await buildQuotationHtml(quotation,items);
+    const printableHtml=html.replace(/<div class="no-print"[\s\S]*?<\/div>\s*<\/main>/,'</main>').replace(/<script>[\s\S]*?<\/script>/g,'');
+    frame.contentDocument.open();frame.contentDocument.write(printableHtml);frame.contentDocument.close();
+    const images=[...frame.contentDocument.images];
+    await Promise.all(images.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;})));
+    await new Promise(resolve=>setTimeout(resolve,250));
+    const ref=String(quotation.display_ref||quotation.id||'quotation').replace(/[^a-z0-9_-]/gi,'_');
+    const filename=`GIS-Quotation-${ref}.pdf`;
+    const pdfBlob=await html2pdf().set({
+      margin:0,filename,image:{type:'jpeg',quality:0.96},
+      html2canvas:{scale:2,useCORS:true,logging:false,windowWidth:900,scrollY:0},
+      pagebreak:{mode:['css','legacy']},
+      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
+    }).from(frame.contentDocument.querySelector('.sheet')).outputPdf('blob');
+    frame.remove();frame=null;
+    const url=URL.createObjectURL(pdfBlob);
+    const anchor=document.createElement('a');anchor.href=url;anchor.download=filename;
+    document.body.appendChild(anchor);anchor.click();anchor.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    showToast('Quotation PDF downloaded to your PC.');
+  }catch(error){showToast(error.message||'Could not download the quotation PDF.');}
+  finally{if(frame)frame.remove();if(button){button.disabled=false;button.textContent=originalText;}}
 }
 
 async function shareDocumentPdf(type, record, items){
