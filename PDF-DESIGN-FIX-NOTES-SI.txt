@@ -1,0 +1,13 @@
+GIS CURTAIN DECOR - PDF PAGE FIT FIX
+
+මෙම update එකේ අරමුණ Invoice සහ Quotation PDF දෙකම A4 පිටුවකට නිවැරදිව fit වීමයි.
+
+වෙනස් කළේ:
+- templates/quotation-preview.html හි print page geometry පමණි.
+- templates/invoice-preview.html හි print page geometry පමණි.
+- A4 page එක 210mm x 297mm ලෙස සකසා, page margin/inner padding නිවැරදි කර ඇත.
+
+වැදගත්:
+- Reference design එකේ logo, header, table, font, totals, terms, bank details, spacing සහ colors වෙනස් කර නැත.
+- Dashboard, Worker, database schema, customer form, menu, sharing logic හෝ වෙනත් features වෙනස් කර නැත.
+- Live D1 database reset හෝ data migration කිසිවක් මෙහි සිදු නොවේ.
