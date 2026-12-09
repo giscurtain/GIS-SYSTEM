@@ -153,10 +153,12 @@ async function openResult(type,id){
         ? `<div class="placeholder-actions"><button class="gold-button" id="openLinkedInvoiceButton" data-invoice-id="${escapeHtml(linkedInvoiceId)}" type="button">Open Existing Invoice</button></div>`
         : `<div class="placeholder-actions"><button class="gold-button" id="convertInvoiceButton" data-quotation-id="${escapeHtml(record.id)}" type="button">Create Invoice from this Quotation</button></div>`)
       : '';
-    const quotationPdfAction=type==='quotation'?`<div class="placeholder-actions"><button class="gold-button" id="downloadQuotationPdfButton" type="button">Save Quotation PDF</button></div>`:'';
+    const quotationPdfAction=type==='quotation'?`<div class="placeholder-actions"><button class="gold-button" id="printQuotationButton" type="button">Print Quotation</button><button class="outline-button" id="downloadQuotationPdfButton" type="button">Save Quotation PDF</button></div>`:'';
     const invoiceActions=type==='invoice'?`<div class="placeholder-actions"><button class="gold-button" id="printInvoiceButton" type="button">Print / Save Invoice PDF</button><button class="outline-button" id="shareInvoicePdfButton" type="button"><span aria-hidden="true">↗</span> Share PDF</button></div>`:'';
     host.innerHTML=`<div class="detail-top"><div><p class="eyebrow">${type==='quotation'?'QUOTATION DETAILS':'INVOICE DETAILS'}</p><h2 class="detail-title">${escapeHtml(record.display_ref||record.id)}</h2><div class="detail-meta">Customer: ${escapeHtml(record.customer_name)}<br>Phone: ${escapeHtml(record.phone||'')}<br>Date: ${escapeHtml(record.quotation_date||record.invoice_date||'')}<br>Status: ${escapeHtml(record.status)}${type==='invoice'?`<br>Quotation Ref: ${escapeHtml(record.quotation_ref||record.quotation_id||'—')}`:''}${type==='quotation'&&record.historical_ref?`<br>Previous Reference: ${escapeHtml(record.historical_ref)}`:''}</div></div><strong>${money(record.total)}</strong></div><div class="detail-block"><h3>ITEMS (${items.length})</h3>${items.map(x=>`<div class="mini-record"><strong>${escapeHtml(x.description)}</strong><span>${x.qty} × ${money(x.rate)} = ${money(x.amount)}</span></div>`).join('')||'<p class="detail-meta">No items.</p>'}</div><div class="detail-meta" style="margin-top:12px">Subtotal: ${money(record.subtotal)} · Installation: ${money(record.installation_charges)} · Transport: ${money(record.transport_charges)} · Grand Total: ${money(Number(record.subtotal||0)+Number(record.installation_charges||0)+Number(record.transport_charges||0))} · Discount: ${money(record.discount)} · Net Total: ${money(record.total)} · Advance: ${money(record.advance)} · Balance: ${money(record.balance)}</div>${quotationActions}${quotationPdfAction}${invoiceActions}`;
     if(type==='quotation'){
+      const printButton=$('printQuotationButton');
+      printButton.addEventListener('click',()=>printQuotationDocument(record,items));
       const downloadButton=$('downloadQuotationPdfButton');
       downloadButton.addEventListener('click',()=>downloadQuotationPdf(record,items));
     }
@@ -337,10 +339,30 @@ async function buildDocumentHtml(type, record, items){
 function buildQuotationHtml(quotation,items){return buildDocumentHtml('quotation',quotation,items);}
 function buildInvoiceHtml(invoice,items){return buildDocumentHtml('invoice',invoice,items);}
 async function printQuotationDocument(quotation,items){
+  // Open the print window synchronously from the user's click so the browser
+  // does not block it as an unsolicited popup.
   const win=window.open('','_blank','width=1000,height=800');
-  if(!win){showToast('Please allow pop-ups to save the quotation PDF.');return;}
-  try{win.document.open();win.document.write(await buildQuotationHtml(quotation,items));win.document.close();}
-  catch(error){win.close();showToast(error.message||'Could not open quotation preview.');}
+  if(!win){showToast('Please allow pop-ups to print the quotation.');return;}
+  try{
+    win.document.open();
+    win.document.write(await buildQuotationHtml(quotation,items));
+    win.document.close();
+
+    // Wait until the quotation template and logo are ready before opening
+    // the native browser print dialogue.
+    const doc=win.document;
+    const images=[...doc.images];
+    await Promise.all(images.map(img=>img.complete
+      ? Promise.resolve()
+      : new Promise(resolve=>{img.onload=resolve;img.onerror=resolve;})));
+    if(doc.fonts?.ready) await doc.fonts.ready;
+    await new Promise(resolve=>setTimeout(resolve,250));
+    win.focus();
+    win.print();
+  }catch(error){
+    try{win.close();}catch(closeError){}
+    showToast(error.message||'Could not open the quotation print dialogue.');
+  }
 }
 async function printInvoiceDocument(invoice,items){
   const win=window.open('','_blank','width=1000,height=800');
