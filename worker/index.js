@@ -238,6 +238,20 @@ export default {
         }
         return json({invoice,items:items.results||[]});
       }
+      if (request.method === "GET" && path === "/customers") {
+        const rows=await env.DB.prepare(`SELECT id,name,phone,second_phone,created_at FROM customers ORDER BY created_at DESC LIMIT 100`).all();
+        return json({customers:rows.results||[]});
+      }
+      if (request.method === "POST" && path === "/customers") {
+        const body=await request.json();
+        const name=String(body.name||"").trim(),phone=String(body.phone||"").trim(),secondPhone=String(body.secondPhone||"").trim();
+        if(!name||!phone)return json({error:"Customer name and contact number are required."},400);
+        const existing=await env.DB.prepare(`SELECT id,name,phone FROM customers WHERE phone=? LIMIT 1`).bind(phone).first();
+        if(existing)return json({error:`This contact number is already registered (${existing.id}).`,customerId:existing.id},409);
+        const customerId=makeId("GISCUS");
+        await env.DB.prepare(`INSERT INTO customers(id,name,phone,second_phone) VALUES(?,?,?,?)`).bind(customerId,name,phone,secondPhone||null).run();
+        return json({ok:true,customerId},201);
+      }
       if (request.method === "GET" && path.startsWith("/customers/")) {
         const id=decodeURIComponent(path.split("/")[2]);
         const customer=await env.DB.prepare(`SELECT * FROM customers WHERE id=?`).bind(id).first();

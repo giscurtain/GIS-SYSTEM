@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#22221f">
   <title>GIS Curtain Décor | Dashboard</title>
   <link rel="stylesheet" href="css/dashboard.css">
-  <script src="js/dashboard.js?v=new-quotation-invoices-1" defer></script>
+  <script src="js/dashboard.js?v=customer-registration-share-pdf-20261209" defer></script>
 </head>
 <body>
 <div class="app-shell">
@@ -18,9 +18,10 @@
     </div>
     <div class="menu-label">MAIN MENU</div>
     <nav class="main-nav" aria-label="Main menu">
-      <a class="nav-link active" href="#" data-page="Dashboard"><span class="nav-icon">▦</span>Dashboard</a>
-      <a class="nav-link" href="#" data-page="New Quotation"><span class="nav-icon">＋</span>New Quotation</a>
-      <a class="nav-link" href="#" data-page="Invoices"><span class="nav-icon">▧</span>Invoices</a>
+      <a class="nav-link active" href="#" data-page="Dashboard"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg></span>Dashboard</a>
+      <a class="nav-link" href="#" data-page="Add Customers"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 19a6 6 0 0 0-12 0"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg></span>Add Customers</a>
+      <a class="nav-link" href="#" data-page="New Quotation"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>New Quotation</a>
+      <a class="nav-link" href="#" data-page="Invoices"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span>Invoices</a>
     </nav>
     <div class="sidebar-bottom">
       <div class="sidebar-help"><span class="help-symbol">✦</span><div><strong>GIS Curtain Décor</strong><small>Bringing interiors to life</small></div></div>
@@ -114,6 +115,31 @@
         </section>
       </section>
 
+
+      <section id="addCustomersPage" class="page-view hidden">
+        <div class="welcome-row">
+          <div><p class="eyebrow">CUSTOMER MANAGEMENT</p><h1>Add Customers</h1><p class="welcome-subtitle">Register a customer for future quotations and invoices.</p></div>
+        </div>
+        <form id="customerForm" class="content-card quotation-form" autocomplete="off">
+          <div class="form-section-title"><span>01</span><div><h2>Customer Registration</h2><p>Enter the customer's contact details.</p></div></div>
+          <div class="form-grid">
+            <label>Customer ID <input id="newCustomerId" readonly placeholder="Auto-generated after saving"></label>
+            <label>Customer Name <input id="newCustomerName" required maxlength="120" placeholder="Enter customer name"></label>
+            <label>Contact Number <input id="newCustomerPhone" required type="tel" maxlength="30" placeholder="07X XXX XXXX"></label>
+            <label>Additional Contact Number <span class="optional-label">Optional</span><input id="newCustomerSecondPhone" type="tel" maxlength="30" placeholder="Enter another contact number (optional)"></label>
+          </div>
+          <div class="quotation-form-actions">
+            <button type="reset" class="outline-button" id="resetCustomerForm">Clear</button>
+            <button type="submit" class="gold-button">Save Customer</button>
+          </div>
+          <p class="demo-note">Customer details are saved directly to Cloudflare D1.</p>
+          <div id="customerSaveResult" class="customer-save-result hidden" role="status"></div>
+        </form>
+        <section class="content-card customer-list-card">
+          <div class="section-heading card-heading"><div><p class="eyebrow">CUSTOMER RECORDS</p><h2>Recently Added Customers</h2></div><button class="text-button" type="button" id="refreshCustomersButton">Refresh ↻</button></div>
+          <div id="recentCustomersList" class="search-results"><div class="empty-result">Loading customers...</div></div>
+        </section>
+      </section>
 
       <section id="quotationFormPage" class="page-view hidden">
         <div class="welcome-row">

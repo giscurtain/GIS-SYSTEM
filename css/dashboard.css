@@ -97,3 +97,11 @@
 .breakdown-panel .auto-total{font-weight:800;color:#39372f}
 .breakdown-panel .auto-total strong{font-weight:800}
 .breakdown-panel .balance-total{padding-top:9px;border-top:1px solid #e8e1d3}
+
+/* Main menu icon alignment follows the approved sidebar reference. */
+.nav-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 19px;width:19px;height:19px}
+.nav-icon svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.optional-label{display:inline;color:#a49a85;font-size:9px;font-weight:500;margin-left:4px}
+.customer-list-card{max-width:1120px;margin-top:18px;padding:22px}
+.customer-save-result{margin-top:14px;padding:12px 14px;border:1px solid #d9c69f;border-radius:8px;background:#fbf7ed;color:#5f4a25;font-size:11px;line-height:1.6}
+.customer-save-result strong{font-weight:800}
